@@ -1,0 +1,16 @@
+draft-canvas
+Copyright 2026 chenzhao1221
+
+Licensed under the Apache License, Version 2.0.
+See the LICENSE file in this directory.
+
+Third-party notices will be expanded when implementation begins.
+Planned reuse (format / UX / libraries, not a whole-repo fork):
+
+- Aider SEARCH/REPLACE-style change markers (Apache-2.0)
+- Continue.dev selection-edit and per-hunk accept/reject UX (Apache-2.0)
+- LangChain Open Canvas UX only (MIT, archived 2026-02-26); do not fork
+- jsdiff (BSD-3-Clause)
+- CodeMirror 6 and @codemirror/merge (MIT)
+- markdown-it (MIT)
+- MCP TypeScript SDK (Apache-2.0 / remaining MIT during relicensing)
