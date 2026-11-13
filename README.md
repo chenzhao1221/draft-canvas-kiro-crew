@@ -52,7 +52,11 @@ These install and uninstall routes come from the research notes in this reposito
 
 ### Language
 
-The panel is in English by default and also has Simplified Chinese (zh-CN). Kiro Crew 0.12.2 does not tell apps the interface language, so the panel follows the browser language (`navigator.languages`, then `navigator.language`): `zh`, `zh-CN`, `zh-SG` and `zh-Hans` give Chinese; everything else, including Traditional Chinese (`zh-TW`, `zh-HK`, `zh-Hant`), gives English. Tab and menu names in `app.json` and the skill file stay in English.
+The panel is in English by default and also has Simplified Chinese (zh-CN). A two-button toggle (**English** / **中文**) sits at the top of the panel; the choice is stored in this tab's `localStorage`. If you have not picked one, any `zh*` tag in `navigator.languages` or `navigator.language` (including Traditional Chinese) selects Chinese. Kiro Crew 0.12.2 does not tell apps the interface language. Tab and menu names in `app.json` and the skill file stay in English.
+
+### After you press Update
+
+Pressing **Update** in the Apps Library copies the new files but does not remount a Draft Canvas tab that is already open (Crew only auto-reloads app UI in dev mode). Close the Draft Canvas tab and open it again from the chat side-panel **+ menu**, or reload the Crew window. From 0.1.3 the panel entry is versioned (`ui/panel-0.1.3.js`) so a remount cannot keep the previous bundle.
 
 ## Limits and unverified items
 

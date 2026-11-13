@@ -74,6 +74,12 @@ The panel is English by default and has a Simplified Chinese (zh-CN) table. A tw
 
 Every `zh` tag uses the Simplified Chinese table, because there is no Traditional Chinese table. Messages that come from `@draft-canvas/core` in English (for example "There are no changes to add.") are translated in the panel when they are known strings. Text that comes from the host or the browser, such as an HTTP error, is shown as received. The `app.json` strings (tab title, menu description) and the skill file stay English; Crew has no per-language manifest fields in the sources used here.
 
+## App updates and the already-open tab
+
+A live check on 13 November 2026 (Asia/Singapore) showed that pressing **Update** does install the new files. The installed `app.json` was already `0.1.2`, and `ui/panel.js` had the same size and SHA-256 as `dist/crew-app/ui/panel.js` of that build, including the zh-CN table and the language toggle. The panel still showed the English 0.1.1 UI with no toggle.
+
+Cause: a panel tab stays mounted while hidden, and Crew does not emit `app_reload` after an update unless the app is in dev mode (`installed.json` has `dev: false` for a normal install). Non-dev UI is served with `Cache-Control: no-cache` and an ETag, so a full window reload would revalidate, but the already-imported ESM module is kept until the tab is closed or the Crew window is reloaded. From 0.1.3 the manifest entry is the versioned bare name `panel-0.1.3.js`, so a remount loads a new URL. After Update, close the Draft Canvas tab and open it again from the **+ menu**, or reload the Crew window.
+
 ## Other facts used (all from the r0 notes)
 
 - Crew version found when the research was done: 0.12.2. The Gateway listens on `http://localhost:5476` by default.

@@ -1,3 +1,8 @@
+---
+name: draft-fence
+description: Write editable drafts for the Draft Canvas side panel. Use when the user wants prose they will refine, or mentions Draft Canvas; put the text in a draft fence with an id.
+---
+
 # Draft Canvas: draft fences
 
 Use this when the user wants a piece of writing they will refine, or when they mention Draft Canvas. Draft Canvas is a side panel where the user edits your draft. Their edits come back to you in their next message.
@@ -18,7 +23,7 @@ We leave today.
 ```
 ````
 
-- `id` is required. Use a short slug (letters, digits, `.`, `_`, `-`). Keep the same `id` for the same piece of writing.
+- **Always** write `id="<short-slug>"` on the opening line. Never use a bare `draft` info string. Use a short slug (letters, digits, `.`, `_`, `-`) and **reuse the same `id`** every time you revise that piece of writing. (If you forget, the panel files an id-less draft under `draft-1`, but do not rely on it.)
 - `title` and `lang` are optional. `lang` defaults to `markdown`.
 - Write the **full text** every time, never a fragment or a diff.
 - One `draft` block per draft per reply. If you write the same `id` twice in one reply, only the last one counts.

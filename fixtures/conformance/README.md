@@ -15,7 +15,7 @@ contain packages or stubs for them (REQ-18.5).
 | File | What it is |
 |---|---|
 | `transcripts/basic.json` | A `Message[]` transcript with two drafts revised over several messages, two fences for one id in one message, and a draft body containing a code fence. Includes the expected versions and the expected draft order. |
-| `transcripts/edge-cases.json` | Messages that must **not** create versions (fence in a user message, nested fence, block quote, 4-space indent, tilde block, unclosed fence, invalid id) plus CRLF text and a body with a code fence that must create one. |
+| `transcripts/edge-cases.json` | Messages that must **not** create versions (fence in a user message, nested fence, block quote, 4-space indent, tilde block, unclosed fence, invalid id) plus CRLF text, a body with a code fence and an id-less `draft` fence (auto id `draft-1`) that must each create one. |
 | `changelogs.json` | SEARCH/REPLACE cases: the worked examples from AI 11.3-11.5, deletion, empty base, insertion at the top, CRLF, `no_changes` and `marker_conflict`. Each case has an `expect` value and (for the worked examples) the exact expected blocks. |
 | `rewrites.json` | `draft-rewrite` cases: the AI 12.3 CJK/emoji example with the exact expected message text, a multi-line selection, a whole-document selection, a selection containing a code fence (four backticks), and an emoji-only selection. |
 

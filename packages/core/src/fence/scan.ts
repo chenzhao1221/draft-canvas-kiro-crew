@@ -6,6 +6,8 @@ import { parseAttrs, type Attrs } from './attrs';
 export interface ScannedFence {
   kind: FenceKind;
   attrs: Attrs;
+  /** The raw text after the kind in the info string (before attribute parsing). */
+  attrText: string;
   /** Lines strictly between the opening and closing lines, joined with `\n`. */
   body: string;
   closed: boolean;
@@ -83,6 +85,7 @@ function finish(open: OpenFence, bodyLines: string[], closed: boolean, endLine: 
   return {
     kind: open.kind,
     attrs: parseAttrs(open.attrText),
+    attrText: open.attrText,
     body: bodyLines.map((l) => stripIndent(l, open.indent)).join('\n'),
     closed,
     fenceLength: open.length,

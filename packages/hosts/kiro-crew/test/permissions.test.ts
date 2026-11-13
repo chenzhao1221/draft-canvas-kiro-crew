@@ -79,8 +79,16 @@ describe('app.json permissions.api', () => {
 });
 
 describe('app.json version', () => {
-  it('is 0.1.2 (Crew recognizes an update by this field)', () => {
+  it('is 0.1.3 (Crew recognizes an update by this field)', () => {
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as { version?: string };
-    expect(manifest.version).toBe('0.1.2');
+    expect(manifest.version).toBe('0.1.3');
+  });
+
+  it('uses a versioned panel entry so an update cannot keep serving a cached panel.js', () => {
+    const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as {
+      version?: string;
+      contributes?: { panelTabs?: Array<{ entry?: string }> };
+    };
+    expect(manifest.contributes?.panelTabs?.[0]?.entry).toBe('panel-' + manifest.version + '.js');
   });
 });

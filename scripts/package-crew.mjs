@@ -3,7 +3,7 @@
  * T-48: build the installable Kiro Crew app folder and a zip next to it.
  *
  * Output (both inside the git-ignored `dist/`):
- *   dist/crew-app/                 app.json, ui/panel.js, skill/draft-fence.md
+ *   dist/crew-app/                 app.json, ui/<entry> (versioned, e.g. ui/panel-0.1.3.js), skill/draft-fence.md
  *   dist/draft-canvas-crew-app.zip the same folder, zipped at the root
  *   dist/crew-bundle.metafile.json esbuild metafile, used by scripts/check-licenses.mjs (T-62)
  *

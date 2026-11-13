@@ -434,7 +434,8 @@ Rules:
 
 | Kind | Attribute | Required | Rule |
 |---|---|---|---|
-| all | `id` | yes | `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`. A fence with a missing or invalid `id` is ignored (still tracked for nesting). |
+| `draft-changelog`, `draft-rewrite` | `id` | yes | `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`. A fence with a missing or invalid `id` is ignored (still tracked for nesting). |
+| `draft` | `id` | no (strongly recommended) | Same pattern. If the `id` attribute is absent, the fence gets the auto id `draft-1` (see section 10.5). If `id` is present but empty, malformed or not matching the pattern, the fence is ignored (still tracked for nesting). |
 | `draft` | `rev` | no | Free text, advisory only. Stored as `revHint`. |
 | `draft` | `title` | no | Panel title. |
 | `draft` | `lang` | no | `markdown` (default), `text`, or a code language name. |
@@ -490,6 +491,7 @@ Full draft text…
 - The **same id** in a later assistant message is a **new version** of the same draft, not a new draft.
 - If **one assistant message** contains several closed `draft` fences with the same id, only the **last** one counts. Earlier ones in that message are ignored.
 - Different ids in one message are different drafts; each gets its own version.
+- **Id-less fences.** A closed `draft` fence with no `id` attribute (info string exactly `draft`, or only `title`/`lang`/`rev`) is not ignored. It gets the fixed auto id `draft-1`. Every id-less fence of a session is a new version of `draft-1`, so they number 1, 2, 3 in conversation order, and the last id-less fence of one message wins. The auto id depends only on the text (no clock, no randomness), so every rebuild of the same history gives the same result. An explicit `id` is a separate chain, except that an explicit `id="draft-1"` shares the chain of the auto id. A present but invalid `id` (for example `id="bad id!"`, `id=""` or an unterminated quote) is still ignored. Models should always write an explicit `id`; the auto id only keeps a draft from being lost.
 - The model must always write the **full** draft, never a fragment, in a `draft` fence.
 
 ## 11. Changelog format (`draft-changelog`)

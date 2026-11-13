@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_DRAFT_ID,
   escapeAttrValue,
   fenceLengthFor,
   formatAttrs,
@@ -103,9 +104,28 @@ describe('REQ-1.3 top-level fences only', () => {
   });
 });
 
-describe('REQ-1.4 invalid ids are ignored', () => {
-  it('REQ-1.4 ignores a fence without an id', () => {
-    expect(parseDraftFences('```draft\nbody\n```')).toEqual([]);
+describe('REQ-1.4 missing ids get an auto id, invalid ids are ignored', () => {
+  it('REQ-1.4 gives a fence without an id the auto id draft-1', () => {
+    const [fence] = parseDraftFences('```draft\nbody\n```');
+    expect(fence?.id).toBe(DEFAULT_DRAFT_ID);
+    expect(fence?.id).toBe('draft-1');
+    expect(isValidDraftId(fence?.id)).toBe(true);
+    expect(fence?.closed).toBe(true);
+    expect(fence?.lang).toBe('markdown');
+    expect(fence?.body).toBe('body');
+  });
+
+  it('REQ-1.4 gives a fence with only other attributes the auto id', () => {
+    expect(parseDraftFences('```draft title="Letter" lang="text"\nbody\n```')[0]?.id).toBe('draft-1');
+  });
+
+  it('REQ-1.4 keeps an explicit id as its own id', () => {
+    expect(parseDraftFences(draft('body', 'id="foo"'))[0]?.id).toBe('foo');
+  });
+
+  it('REQ-1.4 ignores an explicit id whose value is malformed (not an id-less fence)', () => {
+    expect(parseDraftFences('```draft id="unclosed\nbody\n```')).toEqual([]);
+    expect(parseDraftFences('```draft id=bad/id\nbody\n```')).toEqual([]);
   });
 
   it('REQ-1.4 ignores ids that do not match the id pattern', () => {

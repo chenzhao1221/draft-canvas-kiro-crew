@@ -1004,3 +1004,32 @@ describe('REQ-19.1 notice handling', () => {
     expect(harness.controller.getSnapshot().notices.some((n) => n.code === 'unclosed_draft')).toBe(false);
   });
 });
+
+describe('REQ-1.4 / REQ-4.1 id-less draft fences reach the panel', () => {
+  const idless = (body: string): string => `\`\`\`draft\n${body}\n\`\`\``;
+
+  it('REQ-4.1 shows an id-less draft from the fetched history as draft-1', async () => {
+    const harness = createHarness({}, [message('u1', 'user', 'Write.'), message('a1', 'assistant', idless('Line one.\nLine two.'))]);
+    await harness.start();
+    const draft = draftOf(harness.controller.getSnapshot(), 'draft-1');
+    expect(draft?.versions.map((v) => [v.n, v.body])).toEqual([[1, 'Line one.\nLine two.']]);
+  });
+
+  it('REQ-5.1 previews an id-less draft while streaming and commits it as draft-1 at assistant_done', async () => {
+    const harness = createHarness({}, [message('u1', 'user', 'Write.')]);
+    await harness.start();
+    harness.host.streamChunk('a1', 'Here:\n```draft\nStreaming\n');
+    expect(draftOf(harness.controller.getSnapshot(), 'draft-1')?.preview).toMatchObject({ draftId: 'draft-1', closed: false });
+
+    harness.host.finishAssistant(idless('Streaming done'), { id: 'a1' });
+    const draft = draftOf(harness.controller.getSnapshot(), 'draft-1');
+    expect(draft?.preview).toBeUndefined();
+    expect(draft?.versions.map((v) => v.body)).toEqual(['Streaming done']);
+
+    harness.host.finishAssistant(idless('Second try'), { id: 'a2' });
+    expect(draftOf(harness.controller.getSnapshot(), 'draft-1')?.versions.map((v) => [v.n, v.body])).toEqual([
+      [1, 'Streaming done'],
+      [2, 'Second try'],
+    ]);
+  });
+});

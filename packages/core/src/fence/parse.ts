@@ -7,6 +7,12 @@ import { scanFences, type ScannedFence } from './scan';
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const DECIMAL = /^[0-9]+$/;
 
+/**
+ * Id given to a `draft` fence that has no `id` attribute at all. Every id-less
+ * draft of a session shares it, so they form one version chain.
+ */
+export const DEFAULT_DRAFT_ID = 'draft-1';
+
 /** True if `id` satisfies ADAPTER_INTERFACE section 10.2. */
 export function isValidDraftId(id: string | undefined): id is string {
   return id !== undefined && ID_PATTERN.test(id);
@@ -19,6 +25,11 @@ function parseInteger(value: string | undefined, min: number): number | null {
   return Number.isSafeInteger(n) && n >= min ? n : null;
 }
 
+/** True if the info text names an id key, even when its value is malformed and was dropped. */
+function mentionsId(attrText: string): boolean {
+  return /(?:^|[ \t])id=/.test(attrText);
+}
+
 function idOf(attrs: Attrs): string | null {
   const id = attrs['id'];
   return isValidDraftId(id) ? id : null;
@@ -26,13 +37,15 @@ function idOf(attrs: Attrs): string | null {
 
 /**
  * All `draft` fences with a valid id, in message order, closed or not.
+ * A fence with no `id` attribute gets `DEFAULT_DRAFT_ID`; a fence whose
+ * explicit `id` is empty or invalid is skipped.
  * Callers that commit versions must keep only `closed` fences.
  */
 export function parseDraftFences(text: string): DraftFence[] {
   const out: DraftFence[] = [];
   for (const fence of scanFences(text)) {
     if (fence.kind !== 'draft') continue;
-    const id = idOf(fence.attrs);
+    const id = fence.attrs['id'] === undefined && !mentionsId(fence.attrText) ? DEFAULT_DRAFT_ID : idOf(fence.attrs);
     if (id === null) continue;
     const lang = fence.attrs['lang'];
     const draft: DraftFence = {

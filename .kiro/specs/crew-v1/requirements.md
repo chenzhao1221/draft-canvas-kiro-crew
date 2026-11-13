@@ -17,10 +17,10 @@ Notation: EARS. "THE SYSTEM" means Draft Canvas (core + ui + Kiro Crew adapter a
 
 ## REQ-1 Draft fence parsing
 
-1.1 WHEN an assistant message is complete, THE SYSTEM SHALL extract every closed, top-level `draft` fence with a valid `id` as defined in AI §10.
+1.1 WHEN an assistant message is complete, THE SYSTEM SHALL extract every closed, top-level `draft` fence with a valid `id` (or no `id`, see 1.4) as defined in AI §10.
 1.2 THE SYSTEM SHALL ignore `draft` fences in user, system and tool messages.
 1.3 THE SYSTEM SHALL ignore a `draft` fence opener that lies inside another fenced code block, inside a block quote or list item, or indented by 4 or more spaces.
-1.4 IF a `draft` fence has a missing or invalid `id`, THEN THE SYSTEM SHALL not create a version from it.
+1.4 IF a `draft` fence has no `id` attribute, THEN THE SYSTEM SHALL give it the stable auto id `draft-1`, so that all id-less drafts of a session are versions of one draft. IF a `draft` fence has an `id` that is present but invalid, THEN THE SYSTEM SHALL not create a version from it. (Changed in 0.1.3: before, a missing `id` was ignored.)
 1.5 THE SYSTEM SHALL accept opening fences of 3 or more backticks and SHALL close a fence only at a line of at least as many backticks with nothing but whitespace after them.
 1.6 THE SYSTEM SHALL normalize `\r\n` and lone `\r` to `\n` before parsing.
 1.7 THE SYSTEM SHALL default `lang` to `markdown` when absent.

@@ -256,3 +256,63 @@ describe('REQ-1.6 / REQ-2.6 store invariants', () => {
     expect(getLatestVersion(store, 'missing')).toBeUndefined();
   });
 });
+
+describe('REQ-1.4 / REQ-2 id-less draft fences share the auto id draft-1', () => {
+  const idless = (body: string): string => `\`\`\`draft\n${body}\n\`\`\``;
+
+  it('REQ-1.4 commits an id-less fence as draft-1 version 1', () => {
+    const { store } = rebuild([message(idless('Sample prose.\nSecond line.'))]);
+    expect(store.order).toEqual(['draft-1']);
+    const [v] = getVersions(store, 'draft-1');
+    expect(v?.n).toBe(1);
+    expect(v?.draftId).toBe('draft-1');
+    expect(v?.body).toBe('Sample prose.\nSecond line.');
+  });
+
+  it('REQ-2.2 a later id-less fence is version 2 of the same id', () => {
+    const { store } = rebuild([
+      message(idless('one'), { id: 'm1' }),
+      message('Revised:\n\n' + idless('two'), { id: 'm2' }),
+    ]);
+    expect(store.order).toEqual(['draft-1']);
+    expect(getVersions(store, 'draft-1').map((v) => [v.n, v.body, v.sourceMessageId])).toEqual([
+      [1, 'one', 'm1'],
+      [2, 'two', 'm2'],
+    ]);
+  });
+
+  it('REQ-2.1 the last id-less fence of one message wins', () => {
+    const { store } = rebuild([message([idless('first'), idless('second')].join('\n\n'))]);
+    expect(getVersions(store, 'draft-1').map((v) => [v.n, v.body])).toEqual([[1, 'second']]);
+  });
+
+  it('REQ-2.5 an explicit id stays its own chain next to the auto id', () => {
+    const { store } = rebuild([
+      message(idless('auto one'), { id: 'm1' }),
+      message(fence('foo', 'foo one'), { id: 'm2' }),
+      message(idless('auto two'), { id: 'm3' }),
+      message(fence('foo', 'foo two'), { id: 'm4' }),
+    ]);
+    expect(store.order).toEqual(['draft-1', 'foo']);
+    expect(getVersions(store, 'draft-1').map((v) => v.body)).toEqual(['auto one', 'auto two']);
+    expect(getVersions(store, 'foo').map((v) => v.body)).toEqual(['foo one', 'foo two']);
+  });
+
+  it('REQ-1.4 still ignores invalid explicit ids', () => {
+    const { store } = rebuild([
+      message(['```draft id="bad id!"', 'x', '```', '', '```draft id=""', 'y', '```'].join('\n')),
+    ]);
+    expect(store.order).toEqual([]);
+  });
+
+  it('REQ-4.3 rebuilding the same history twice gives the same store', () => {
+    const history = [
+      message(idless('one'), { id: 'm1' }),
+      message(idless('two'), { id: 'm2', createdAt: '2026-01-02T00:00:00.000Z' }),
+    ];
+    const a = rebuild(history).store;
+    const b = rebuild(history).store;
+    expect(serialise(a)).toEqual(serialise(b));
+    expect(serialise(a)[0]?.id).toBe('draft-1');
+  });
+});
