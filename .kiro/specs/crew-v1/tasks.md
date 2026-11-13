@@ -120,9 +120,11 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 
 ## Phase 4: documentation and acceptance
 
-- [ ] **T-60 [kiro] README and `docs/hosts/kiro-crew.md`** — what Draft Canvas does, install (from T-48), **open Draft Canvas from the chat side-panel + menu**, the skill, the verified changelog behaviour from T-49 (fidelity, version, date), limits (D§8), licence. Refs: REQ-15.6, 21.6, 22.3.
+- [x] **T-60 [kiro] README and `docs/hosts/kiro-crew.md`** — what Draft Canvas does, install (from T-48), **open Draft Canvas from the chat side-panel + menu**, the skill, the verified changelog behaviour from T-49 (fidelity, version, date), limits (D§8), licence. Refs: REQ-15.6, 21.6, 22.3.
+  - Done in Round 3 without T-48 and T-49 results: the README says the source tree is not yet installable and that fidelity is unverified. Update both when T-48 and T-49 land.
 
-- [ ] **T-61 [kiro] Final sync of `docs/ADAPTER_INTERFACE.md`** — align with final core types, T-40 findings in AI §16 (remove resolved *verify* marks), and T-49 results. Keep `interfaceVersion` `'1'`; changes additive only. Refs: REQ-18.2, 22.1.
+- [x] **T-61 [kiro] Final sync of `docs/ADAPTER_INTERFACE.md`** — align with final core types, T-40 findings in AI §16 (remove resolved *verify* marks), and T-49 results. Keep `interfaceVersion` `'1'`; changes additive only. Refs: REQ-18.2, 22.1.
+  - Done in Round 3 without T-49 results: section 16 matches the adapter (`sendNow` POST with an unverified body plus one `openChat` fallback, `injectNextTurn` reported as `context-only` until section 8.1, history `window`, no skill in the manifest). The *verify* marks stay until the traffic recordings and the reload test exist.
 
 - [ ] **T-62 [workbuddy] Licence check** — compare `NOTICE` with installed dependencies (`npm ls --all` licences); report gaps; confirm host-provided packages are not in the bundle. Refs: REQ-20.
 

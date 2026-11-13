@@ -14,8 +14,8 @@ import {
 } from '@draft-canvas/core';
 import type { CrewBindings } from './bindings';
 import { toHostAdapterError, unwrapApiResult } from './errors';
-import { parseFrame, type DoneFrame, type MessageFrame } from './frames';
-import { mapHistory, mapSlots } from './history';
+import { parseFrame, isRecord, pickString, type DoneFrame, type MessageFrame } from './frames';
+import { mapHistory, mapSlotInfos, mapSlots, pickAutoSlot } from './history';
 import { LocalStorageWorkingCopies, type KeyValueStorage } from './storage';
 
 export const ADAPTER_VERSION = '0.1.0';
@@ -40,12 +40,20 @@ export interface KiroCrewAdapterOptions {
   /** Clock for "first seen" timestamps. Defaults to `Date.now`. */
   now?: () => number;
   /**
-   * V-5. Leave unset to send with `openChat({ autoSend: true })`, the documented way to send now. Set it
-   * to the request body builder once the `POST /api/chat` body has been confirmed against recorded
-   * traffic; `sendNow` then posts to `/api/chat` through `useAppApi()` instead.
+   * V-5. Builds the JSON body of `POST /api/chat` for `sendNow`. The real body was never recorded, so the
+   * default is {@link defaultPostChatBody}. Override it once the body is confirmed against recorded traffic.
    */
   postChatBody?: (slotKey: string, text: string) => unknown;
 }
+
+/**
+ * Unverified default body for `POST /api/chat` (V-5), modelled on the Python client's `send_message(slot, text)`.
+ * If the Gateway rejects it, `sendNow` falls back once to `openChat({ autoSend: true })`.
+ */
+export const defaultPostChatBody = (slotKey: string, text: string): { slot: string; text: string } => ({
+  slot: slotKey,
+  text,
+});
 
 /**
  * Kiro Crew host adapter (design section 7, ADAPTER_INTERFACE section 16).
@@ -60,8 +68,8 @@ export class KiroCrewAdapter implements HostAdapter {
     canReadFullHistory: false,
     canStreamTokens: true,
     canSendNow: true,
-    // Composer text becomes the user's own message when sent. Unverified until the reload test (V-10, T-49).
-    canRewritePersistedUserMessage: true,
+    // Unverified until the reload test (ADAPTER_INTERFACE 8.1, V-10, T-49): do not claim persistence.
+    canRewritePersistedUserMessage: false,
     canAppendToComposer: true,
     // Crew 0.12.2 has no API to open a panel tab programmatically (D5).
     canAutoOpenPanel: false,
@@ -72,13 +80,16 @@ export class KiroCrewAdapter implements HostAdapter {
 
   private readonly bindings: CrewBindings;
   private readonly now: () => number;
-  private readonly postChatBody: ((slotKey: string, text: string) => unknown) | undefined;
+  private readonly postChatBody: (slotKey: string, text: string) => unknown;
   private readonly listeners = new Set<(event: HostEvent) => void>();
   private readonly firstSeen = new Map<string, string>();
   private readonly emitted = new Set<string>();
   /** Id used for the chunks of the message currently streaming in each slot. */
   private readonly openStreams = new Map<string, string>();
+  /** The slot the host told us the tab belongs to (`setSlot` / bindings). Wins over everything else. */
   private slot: string | null;
+  /** The chat core last read the history of, which is the one the user picked or the adapter auto-picked. */
+  private attached: string | null = null;
   private connected = false;
   private disposed = false;
   /** Serializes work that may fetch history, so frames are handled in arrival order. */
@@ -87,7 +98,7 @@ export class KiroCrewAdapter implements HostAdapter {
   constructor(options: KiroCrewAdapterOptions) {
     this.bindings = options.bindings;
     this.now = options.now ?? (() => Date.now());
-    this.postChatBody = options.postChatBody;
+    this.postChatBody = options.postChatBody ?? defaultPostChatBody;
     this.slot = options.bindings.slotKey;
     this.storage = new LocalStorageWorkingCopies(options.storageBackend);
   }
@@ -118,8 +129,9 @@ export class KiroCrewAdapter implements HostAdapter {
   }
 
   /**
-   * Attaches the adapter to a chat. Today the panel passes `null` (V-1 is unresolved) and the user picks a
-   * chat from the picker; the method exists for when the slot of the tab becomes known.
+   * Attaches the adapter to a chat when the host knows the slot of the tab. Today the panel passes `null`
+   * (V-1 is unresolved): `getActiveSession()` auto-picks from `GET /api/chat/slots` when the list singles out
+   * one chat, and otherwise the user picks one from the panel's picker.
    */
   setSlot(slot: string | null): void {
     if (slot === this.slot) return;
@@ -134,7 +146,13 @@ export class KiroCrewAdapter implements HostAdapter {
 
   async getActiveSession(): Promise<SessionRef | null> {
     this.assertConnected();
-    return this.slot === null ? null : { sessionId: this.slot };
+    // 1. A slot the host told us about, or the chat core is already attached to (including the user's pick).
+    const known = this.slot ?? this.attached;
+    if (known !== null) return { sessionId: known };
+    // 2. V-1: Crew documents no way for a tab to learn its own slot, so look at the list. If it does not
+    //    single out one chat, return null and the panel asks the user. Errors surface as a notice.
+    const infos = mapSlotInfos(await this.request(() => this.bindings.api.get(ROUTE_SLOTS)));
+    return pickAutoSlot(infos) ?? null;
   }
 
   async listSessions(): Promise<SessionRef[]> {
@@ -143,6 +161,21 @@ export class KiroCrewAdapter implements HostAdapter {
   }
 
   async getHistory(sessionId: string): Promise<{ messages: Message[]; completeness: HistoryCompleteness }> {
+    try {
+      const result = await this.fetchHistory(sessionId);
+      // Core only reads the history of the chat it is attached to, so this is the chat the user (or the
+      // auto-pick) chose. Remember it so a later `getActiveSession()` does not drop the choice.
+      if (!this.disposed) this.attached = sessionId;
+      return result;
+    } catch (err) {
+      if (err instanceof HostAdapterError && err.code === 'session_not_found' && this.attached === sessionId) {
+        this.attached = null;
+      }
+      throw err;
+    }
+  }
+
+  private async fetchHistory(sessionId: string): Promise<{ messages: Message[]; completeness: HistoryCompleteness }> {
     this.assertConnected();
     const payload = await this.request(() => this.bindings.api.get(slotRoute(sessionId)));
     return mapHistory(sessionId, payload, { fallbackTime: (id) => this.seenAt(id) });
@@ -164,21 +197,42 @@ export class KiroCrewAdapter implements HostAdapter {
     } catch (err) {
       throw toHostAdapterError(err);
     }
-    return { ok: true, fidelity: 'persisted', requiresUserSend: true };
+    // ADAPTER_INTERFACE 8: when unsure, report 'context-only'. The composer path is meant to end up in the
+    // stored user message, but that has not been shown by the reload test (8.1, T-49). The user still has to
+    // send the message, so `requiresUserSend` is true.
+    return { ok: true, fidelity: 'context-only', requiresUserSend: true };
   }
 
+  /**
+   * Sends `text` as a user message now (design 5.5). Tries `POST /api/chat` first. If that fails, falls back
+   * once to `openChat({ autoSend: true })`. Neither call is repeated, and the fallback is skipped when the
+   * POST succeeded, so one request never produces two sends.
+   */
   async sendNow(sessionId: string, text: string): Promise<SendResult> {
     this.assertConnected();
-    // No automatic retry: the host may already have accepted the text (ADAPTER_INTERFACE section 15).
-    if (this.postChatBody !== undefined) {
+    let posted: unknown;
+    try {
       const body = this.postChatBody(sessionId, text);
-      await this.request(() => this.bindings.api.post(ROUTE_CHAT, body));
-      return { ok: true };
+      posted = await this.request(() => this.bindings.api.post(ROUTE_CHAT, body));
+    } catch (err) {
+      return await this.sendWithLauncher(sessionId, text, toHostAdapterError(err));
     }
+    const messageId = isRecord(posted) ? pickString(posted, ['message_id', 'messageId']) : undefined;
+    return messageId === undefined ? { ok: true } : { ok: true, messageId };
+  }
+
+  private async sendWithLauncher(sessionId: string, text: string, postFailure: HostAdapterError): Promise<SendResult> {
     try {
       await this.bindings.openChat({ slotKey: sessionId, message: text, autoSend: true });
     } catch (err) {
-      throw toHostAdapterError(err);
+      const failure = toHostAdapterError(err);
+      // A rate limit here would make core retry the whole send, POST included. Report it as a plain error.
+      const code = failure.code === 'rate_limited' ? 'host_error' : failure.code;
+      throw new HostAdapterError(
+        code,
+        `${failure.message} (POST ${ROUTE_CHAT} also failed: ${postFailure.message})`,
+        { cause: err },
+      );
     }
     return { ok: true };
   }
@@ -193,7 +247,7 @@ export class KiroCrewAdapter implements HostAdapter {
     if (!this.connected || this.disposed) return;
     const frame = parseFrame(name, payload);
     if (frame === undefined) return;
-    const slot = frame.slot ?? this.slot;
+    const slot = frame.slot ?? this.slot ?? this.attached;
     if (slot === null) return; // cannot tell which chat the frame belongs to
     switch (frame.kind) {
       case 'chunk': {
@@ -245,7 +299,8 @@ export class KiroCrewAdapter implements HostAdapter {
   }
 
   private async latestFromHistory(slot: string, role: MessageRole): Promise<Message | undefined> {
-    const { messages } = await this.getHistory(slot);
+    // Not `getHistory`: a frame from another chat must not change which chat the panel is attached to.
+    const { messages } = await this.fetchHistory(slot);
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const candidate = messages[i];
       if (candidate !== undefined && candidate.role === role && candidate.complete) return candidate;

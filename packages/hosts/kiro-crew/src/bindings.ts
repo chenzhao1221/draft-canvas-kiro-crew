@@ -16,7 +16,8 @@ export interface CrewBindings {
   openChat(options: { slotKey: string; message: string; autoSend: boolean }): void | Promise<void>;
   /**
    * The chat the tab belongs to. Unresolved (V-1): Crew 0.12.2 documents no way for a panel tab to learn its
-   * slot, so the panel passes `null` and the user picks a chat from the session picker.
+   * slot, so the panel passes `null`. The adapter then auto-picks from the session list when the list singles
+   * out one chat, and otherwise the user chooses from the session picker.
    */
   slotKey: string | null;
   /** Host version if the SDK exposes it (`useAppInfo().hostVersion`). */

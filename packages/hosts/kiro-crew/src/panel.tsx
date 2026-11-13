@@ -35,7 +35,8 @@ export default function DraftCanvasTab(): ReactElement {
         post: (path, body) => latest.current.api.post(path, body),
       },
       openChat: (options) => latest.current.launcher.openChat(options),
-      // V-1: no documented way for a panel tab to learn its chat slot, so the user picks a chat.
+      // V-1: no documented way for a panel tab to learn its chat slot. The adapter auto-picks from the
+      // session list when it can; otherwise the user picks a chat.
       slotKey: null,
       get hostVersion() {
         return latest.current.hostVersion;

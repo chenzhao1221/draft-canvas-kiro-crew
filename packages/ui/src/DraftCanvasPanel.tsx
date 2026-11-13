@@ -371,12 +371,17 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: Dr
     setViews((all) => ({ ...all, [id]: { ...(all[id] ?? DEFAULT_VIEW), ...patch } }));
   };
 
+  // Show the picker whenever there is a choice to make: several chats are listed, or no chat is attached yet
+  // (including a single listed chat that was not picked automatically).
+  const mustChoose = snapshot.session === null && snapshot.sessions.length > 0;
   const sessionPicker =
-    snapshot.sessions.length > 1 ? (
-      <label style={styles.muted}>
-        Chat{' '}
+    snapshot.sessions.length > 1 || mustChoose ? (
+      <label style={mustChoose ? { ...styles.title, display: 'flex', alignItems: 'center', gap: 6 } : styles.muted}>
+        {mustChoose ? 'Choose a chat to follow' : 'Chat'}{' '}
         <select
           style={styles.select}
+          aria-label="Chat"
+          data-testid="session-picker"
           value={snapshot.session?.sessionId ?? ''}
           onChange={(e) => {
             const ref = snapshot.sessions.find((s) => s.sessionId === e.target.value);
@@ -425,8 +430,22 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: Dr
       ) : null}
 
       {noSession ? (
-        <div style={{ ...styles.box, ...styles.muted }}>
-          No active chat. {snapshot.sessions.length > 0 ? 'Choose a chat above.' : 'Open a chat, then come back here.'}
+        <div style={{ ...styles.box, ...styles.muted }} data-testid="no-session">
+          {snapshot.sessions.length > 0 ? (
+            <div>
+              No chat is selected yet. Pick the chat you are working in from the list above, and its drafts will
+              appear here.
+            </div>
+          ) : (
+            <>
+              <div>No chat found. Open or start a chat, then check again.</div>
+              <div>
+                <button type="button" style={styles.buttonSmall} onClick={() => void controller.refresh()}>
+                  Check again
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ) : null}
 

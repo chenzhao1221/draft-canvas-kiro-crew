@@ -340,7 +340,7 @@ Core never commits a version from `assistant_chunk`. Chunks drive only the read-
 | `canReadFullHistory` | `getHistory` can return `completeness: 'full'`. | The panel shows "Older versions may be missing" when history is a window. Version numbers count only what is visible. |
 | `canStreamTokens` | `assistant_chunk` is emitted. | No streaming preview; drafts appear at `assistant_done`. |
 | `canSendNow` | `sendNow` posts a message immediately. | The rewrite action falls back to `injectNextTurn` with the rewrite message and tells the user to send it. If both are impossible the action is hidden. |
-| `canRewritePersistedUserMessage` | `injectNextTurn` text ends up in the stored user message. | Fidelity is `context-only`; a warning banner states that changelogs will not be visible in history after reload. |
+| `canRewritePersistedUserMessage` | `injectNextTurn` text ends up in the stored user message. | Fidelity is `context-only`; a warning banner says that changelogs may not be visible in history after reload. The panel decides the exact wording; an adapter that reports `context-only` only because persistence is unverified should expect a hedged message. |
 | `canAppendToComposer` | `injectNextTurn` appends to the unsent composer. | Expected for prompt-hook hosts. `requiresUserSend` is false; the panel keeps changes "pending" until the next `user_message`. |
 | `canAutoOpenPanel` | `openPanel()` exists and works. | The panel can never pop itself open. Instructions tell the user how to open it manually (Crew: chat side-panel + menu). |
 | `hasHostStorage` | `adapter.storage` exists. | Core keeps working copies in memory only; they are lost when the panel unmounts. The panel says so. |
@@ -374,7 +374,7 @@ Result: step 5 passes → `'persisted'`. Step 3 passes but step 5 fails → `'co
 
 ### 8.2 Sent detection
 
-When core receives a `user_message`, it parses the `draft-changelog` fences in it (they never become versions). For each draft id it takes the last such fence, regenerates its canonical text, and stores `hashText(...)` as the working copy's `sentHash` if `from` equals the working copy's `baseVersion`. If the current working-copy changelog hashes to `sentHash`, the working copy is "sent, waiting for a new version". On a `'context-only'` path the fence is not in the stored user message. The adapter MUST NOT add it to `Message.text`. Instead, core treats the injected changes as sent when the next `user_message` of that session arrives after a successful `injectNextTurn` that returned `requiresUserSend: false`.
+When core receives a `user_message`, it parses the `draft-changelog` fences in it (they never become versions). For each draft id it takes the last such fence, regenerates its canonical text, and stores `hashText(...)` as the working copy's `sentHash` if `from` equals the working copy's `baseVersion`. If the current working-copy changelog hashes to `sentHash`, the working copy is "sent, waiting for a new version". On a `'context-only'` path the fence is not in the stored user message. The adapter MUST NOT add it to `Message.text`. Instead, core treats the injected changes as sent when the next `user_message` of that session arrives after a successful `injectNextTurn` that returned `requiresUserSend: false`. An adapter that returns `'context-only'` together with `requiresUserSend: true` only because persistence is unverified (Kiro Crew until section 8.1 passes) gets sent detection only if the fence really appears in the stored user message; otherwise the draft stays in the "In your message" state.
 
 ## 9. History, completeness and compaction
 
@@ -764,32 +764,35 @@ Rules:
 
 ## 16. Reference implementation: Kiro Crew
 
-Package `packages/hosts/kiro-crew`, a Crew App with id `draft-canvas` (display name "Draft Canvas", `minKiroCrewVersion` 0.12.2). It is mounted as a chat side-panel tab declared in `contributes.panelTabs`. Values below were taken from Crew 0.12.2 docs and source; items marked *verify* are confirmed against recorded Gateway responses during implementation.
+Package `packages/hosts/kiro-crew`, a Crew App with id `draft-canvas` (display name "Draft Canvas", `minKiroCrewVersion` 0.12.2). It is mounted as a chat side-panel tab declared in `contributes.panelTabs`. Values below were taken from the project's Crew 0.12.2 research notes (`docs/research/r0-crew-plugin-and-oss.md`). No recorded Gateway traffic and no reload test existed when this section was last updated, so items marked *verify* are still **unverified** and the adapter uses the stated default. Status of each item: `docs/hosts/kiro-crew.md`.
 
 | Contract item | Crew mapping |
 |---|---|
 | `info` | `{ id: 'kiro-crew', displayName: 'Kiro Crew', interfaceVersion: '1' }`, `hostVersion` detected if the SDK exposes it |
 | `sessionId` | The Crew chat slot key (same value used by `/api/chat/slots/{slot}` and `openChat({ slotKey })`) |
-| `getActiveSession` | The slot the panel tab is attached to, as provided by the panel host (*verify* source of the slot key) |
+| `getActiveSession` | Crew documents no API that gives a panel tab its slot key (V-1, *verify*). Order: a slot set with `setSlot`; else the chat core last read history for (the user's pick); else an auto-pick from `GET /api/chat/slots` when the list marks exactly one chat current/active, lists exactly one chat, or every chat has a last-used time and one is strictly newest; else `null`, and the panel shows a labelled chat picker built from `listSessions` |
 | `listSessions` | `GET /api/chat/slots` via `useAppApi()` |
-| `getHistory` | `GET /api/chat/slots/{slot}` via `useAppApi()`; `completeness` is `'full'` only if the response is shown to start at the first message (*verify*), else `'window'` |
+| `getHistory` | `GET /api/chat/slots/{slot}` via `useAppApi()`; `completeness` is `'full'` only if the response is shown to start at the first message. That was not shown (V-4, *verify*), so the adapter always reports `'window'` |
 | `assistant_chunk` | WebSocket `chat_chunk` via `useAppEvents` |
 | `assistant_done` / `user_message` | `chat_message` (by role) and `chat_done`. If the final frame lacks full text, the adapter fetches history for that slot and emits the persisted message |
-| `injectNextTurn` | `useChatLauncher().openChat({ slotKey, message, autoSend: false })`: appends to the unsent composer. Result `{ fidelity: 'persisted', requiresUserSend: true }`, subject to the reload test in section 8.1 |
-| `sendNow` | `POST /api/chat` with the slot and text (request body shape *verify*) |
+| `injectNextTurn` | `useChatLauncher().openChat({ slotKey, message: "\n\n" + text, autoSend: false })`: appends to the unsent composer. Result `{ fidelity: 'context-only', requiresUserSend: true }` until the reload test in section 8.1 (T-49) has passed, because section 8 says to report `'context-only'` when unsure. The composer path is expected to persist the text in the user message, but that is unverified. The adapter changes to `'persisted'` only after the test passes |
+| `sendNow` | `POST /api/chat` first, with the unverified default body `{ "slot": <slot>, "text": <text> }` (V-5, *verify*; overridable). If the POST fails, one fallback to `openChat({ slotKey, message: text, autoSend: true })`. No call is repeated and the fallback is skipped when the POST succeeded |
 | `storage` | Panel tab `localStorage`, key `draft-canvas:v1:wc:<encodeURIComponent(sessionId)>:<encodeURIComponent(draftId)>` |
 | Visibility | `useAppInfo().active` passed as `active` |
 | `permissions.api` | Only `GET /api/chat/slots`, `GET /api/chat/slots/{slot}`, `POST /api/chat` |
 
-Capabilities: `canStreamTokens: true`, `canSendNow: true`, `canAppendToComposer: true`, `canRewritePersistedUserMessage: true` (composer text becomes the user's own message when sent), `canAutoOpenPanel: false`, `hasHostStorage: true`, `canReadFullHistory` per verification.
+Capabilities: `canStreamTokens: true`, `canSendNow: true`, `canAppendToComposer: true`, `canRewritePersistedUserMessage: false` (unverified until section 8.1; the composer text is meant to become the user's own message when sent), `canAutoOpenPanel: false`, `hasHostStorage: true`, `canReadFullHistory: false` (history is reported as a window). No size caps are set. The skill is **not** bundled in `app.json` (V-8, *verify*: whether a Crew App can bundle a skill is not documented in the project's notes); it is installed by hand.
 
 Limits and notes:
 
 - Crew has no API to open a panel tab programmatically. The user opens Draft Canvas from the chat side-panel **+ menu**; the README, the skill and `openHint` say so.
 - A hidden panel tab stays mounted; it must respect `useAppInfo().active`.
+- **Choosing the chat.** Because Crew documents no way for a tab to learn its slot (V-1), the panel shows a labelled chat picker whenever the adapter returned no active session, even when only one chat is listed, and whenever more than one chat is listed. The last-used-time rule of `getActiveSession` is a heuristic: it picks the chat that was used most recently, which may not be the chat the user is looking at.
+- **`sendNow` fallback.** The rewrite message is sent once. A failed `POST /api/chat` (any error) is followed by one `openChat({ autoSend: true })`. If the POST failed after Crew had already accepted the text (for example a timeout), the fallback can produce a second message; the adapter cannot tell these cases apart. The adapter never retries either call.
+- **Unverified at the time of writing:** V-1 (slot key), V-3 (frame payload shapes), V-4 (history shape and completeness), V-5 (`POST /api/chat` body), V-6 (separator, focus), V-7 and V-9 (manifest keys), V-8 (bundled skill), V-10 (reload test, T-49). Packaging (T-48) and the recorded-traffic tests (T-47) have not run. See `docs/hosts/kiro-crew.md`.
 - `@kirocrew/app-sdk`, React, ReactDOM and lucide-react come from the host import map and are bundler externals.
 - The composer path cannot remove text it appended. If the user edits after staging, the panel warns that the staged changelog is out of date and offers to append a fresh one; the later fence supersedes the earlier one (section 11.2 rule 7).
-- **Documented fallback**, built only if the composer path fails the reload test: a `UserPromptSubmit` hook in `~/.kiro/crew/hooks.json` prints pending changelogs to stdout. Crew adds hook stdout to the turn's model context, not to the persisted user message, so this path reports `fidelity: 'context-only'`, `requiresUserSend: false`, `canRewritePersistedUserMessage: false`, and `maxInjectBytes: 65536` (the hook stdout cap is 64 KiB). The hook cannot read tab `localStorage`, so the panel must mirror pending changelogs to a location the hook can read.
+- **Documented fallback**, built only if the composer path fails the reload test: a `UserPromptSubmit` hook in `~/.kiro/crew/hooks.json` prints pending changelogs to stdout. Crew adds hook stdout to the turn's model context, not to the persisted user message, so this path reports `fidelity: 'context-only'`, `requiresUserSend: false`, `canRewritePersistedUserMessage: false`, and `maxInjectBytes: 65536` (the hook stdout cap is 64 KiB). The hook cannot read tab `localStorage`, so the panel must mirror pending changelogs to a location the hook can read. Not built (T-50 is conditional on T-49).
 
 ## 17. Notes for future hosts (informational)
 

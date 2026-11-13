@@ -146,7 +146,7 @@ User clicks "Add changes to my message"
   if utf8ByteLength(text) > maxInjectBytes ─► "Too large" notice, stop
   adapter.injectNextTurn(slot, text)
      KiroCrewAdapter → openChat({ slotKey: slot, message: separator + text, autoSend: false })
-  ◄─ { fidelity: 'persisted', requiresUserSend: true }
+  ◄─ { fidelity: 'context-only', requiresUserSend: true }   (reported until the reload test AI §8.1 passes; then 'persisted')
   stagedHash = hash(canonical fence) per draft; save; status staged
   panel: "Added to your message. Send it in the chat when ready."
 User types the request in the Crew composer and sends
@@ -241,8 +241,8 @@ Events: the panel entry calls `useAppEvents('chat_chunk' | 'chat_done' | 'chat_m
 As in ADAPTER_INTERFACE §16. Additional rules:
 
 - `assistant_done` is emitted once per assistant message id; if neither `chat_done` nor `chat_message` carries the full final text, the adapter fetches `GET /api/chat/slots/{slot}` and emits the persisted message.
-- `injectNextTurn` returns `{ ok: true, fidelity: 'persisted', requiresUserSend: true }` once `openChat` resolves or returns. If `openChat` throws → `host_error`.
-- `sendNow` posts and returns `messageId` if the response includes one. It never retries.
+- `injectNextTurn` returns `{ ok: true, fidelity: 'context-only', requiresUserSend: true }` once `openChat` resolves or returns, and the adapter reports `canRewritePersistedUserMessage: false`, because AI §8 requires `'context-only'` when unsure and the reload test (V-10, T-49) has not run. After it passes, the adapter returns `'persisted'`. If `openChat` throws → `host_error`.
+- `sendNow` tries `POST /api/chat` first with the unverified default body `{ slot, text }`, then falls back once to `openChat({ slotKey, message, autoSend: true })` if the POST fails. It returns `messageId` if the response includes one. It never retries, and never calls both on success.
 - Gateway errors: HTTP 403 → `permission_denied`, 404 → `session_not_found`, 413 → `payload_too_large`, 429 → `rate_limited` (with `Retry-After` if present), others → `host_error`.
 - Message ids: from the history payload; if absent, `${slot}:${index}` (ADAPTER §9.3).
 
@@ -310,11 +310,11 @@ Each item is checked against the local Crew 0.12.2 docs (`kiro_crew\docs\apps.md
 
 | Id | Question | Default if unresolved |
 |---|---|---|
-| V-1 | How the panel entry learns its chat slot key | Session picker from `GET /api/chat/slots` |
+| V-1 | How the panel entry learns its chat slot key | Auto-pick from `GET /api/chat/slots` when the list singles out one chat; otherwise a labelled session picker |
 | V-2 | Entry module export contract (default-exported React component?) | Default export a React component |
 | V-3 | Payload fields of `chat_chunk`, `chat_done`, `chat_message` | Map by recorded frames |
 | V-4 | Shape and completeness of `GET /api/chat/slots/{slot}` | Report `'window'` |
-| V-5 | `POST /api/chat` request body | Use `openChat({ autoSend: true })` for `sendNow` |
+| V-5 | `POST /api/chat` request body | `sendNow` posts `{ slot, text }` (unverified), then falls back once to `openChat({ autoSend: true })` |
 | V-6 | Whether `openChat` with `autoSend: false` adds a separator, focuses or switches chat | Adapter adds `\n\n` |
 | V-7 | `permissions.api` entry syntax | Per manifest docs |
 | V-8 | Whether apps can bundle a skill | Steering-file install instructions in README |

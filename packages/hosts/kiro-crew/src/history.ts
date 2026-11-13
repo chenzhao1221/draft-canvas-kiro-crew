@@ -8,6 +8,7 @@ import {
   pickText,
   pickTime,
   TEXT_KEYS,
+  toIso,
   type AnyRecord,
 } from './frames';
 
@@ -38,25 +39,96 @@ function findList(payload: unknown): unknown[] {
   return [];
 }
 
-/** `GET /api/chat/slots` to `SessionRef[]`. Entries without a usable id are skipped. */
-export function mapSlots(payload: unknown): SessionRef[] {
-  const refs: SessionRef[] = [];
+/** Keys under which a list entry may say "this is the current/active chat" (unverified; V-1). */
+const CURRENT_FLAG_KEYS = ['current', 'is_current', 'isCurrent', 'active', 'is_active', 'isActive'] as const;
+/** Keys on the list payload itself that may name the current slot. */
+const CURRENT_SLOT_KEYS = ['current', 'current_slot', 'currentSlot', 'active_slot', 'activeSlot', 'active'] as const;
+/** Keys that may carry the time a chat was last used. `created_at` is deliberately not here. */
+const RECENCY_KEYS = [
+  'updated_at',
+  'updatedAt',
+  'last_active',
+  'lastActive',
+  'last_active_at',
+  'lastActiveAt',
+  'last_activity',
+  'lastActivity',
+  'last_message_at',
+  'lastMessageAt',
+  'modified_at',
+  'modifiedAt',
+] as const;
+
+/** A listed chat plus whatever the list says about how current it is. */
+export interface SlotInfo {
+  ref: SessionRef;
+  /** The entry (or the list payload) marks this chat as the current one. */
+  current: boolean;
+  /** Last-used time in epoch milliseconds, if the entry has a usable one. */
+  recencyMs: number | undefined;
+}
+
+/** `GET /api/chat/slots` to slots with their current flag and recency. Entries without a usable id are skipped. */
+export function mapSlotInfos(payload: unknown): SlotInfo[] {
+  const infos: SlotInfo[] = [];
   const seen = new Set<string>();
+  const payloadCurrent = isRecord(payload) ? pickString(payload, CURRENT_SLOT_KEYS, true) : undefined;
   for (const entry of findList(payload)) {
     let sessionId: string | undefined;
     let title: string | undefined;
+    let current = false;
+    let recencyMs: number | undefined;
     if (typeof entry === 'string' && entry !== '') {
       sessionId = entry;
     } else if (isRecord(entry)) {
       sessionId = pickString(entry, SLOT_ID_KEYS, true);
       title = pickString(entry, TITLE_KEYS);
       if (title === sessionId) title = undefined;
+      current = CURRENT_FLAG_KEYS.some((key) => entry[key] === true);
+      for (const key of RECENCY_KEYS) {
+        const iso = toIso(entry[key]);
+        if (iso !== undefined) {
+          recencyMs = Date.parse(iso);
+          break;
+        }
+      }
     }
     if (sessionId === undefined || seen.has(sessionId)) continue;
     seen.add(sessionId);
-    refs.push(title === undefined ? { sessionId } : { sessionId, title });
+    infos.push({
+      ref: title === undefined ? { sessionId } : { sessionId, title },
+      current: current || (payloadCurrent !== undefined && payloadCurrent === sessionId),
+      recencyMs,
+    });
   }
-  return refs;
+  return infos;
+}
+
+/** `GET /api/chat/slots` to `SessionRef[]`. Entries without a usable id are skipped. */
+export function mapSlots(payload: unknown): SessionRef[] {
+  return mapSlotInfos(payload).map((info) => info.ref);
+}
+
+/**
+ * Picks the chat the panel should attach to without asking (V-1: Crew documents no way for a tab to learn its
+ * own slot). Returns `undefined` when the list does not single one out, and the panel then asks the user.
+ *
+ * In order: exactly one chat is marked current/active; exactly one chat is listed; every chat has a usable
+ * last-used time and one of them is strictly the newest. The last rule is a heuristic, not a fact about which
+ * chat the tab belongs to, so the panel keeps its picker visible when more than one chat is listed.
+ */
+export function pickAutoSlot(infos: readonly SlotInfo[]): SessionRef | undefined {
+  const flagged = infos.filter((info) => info.current);
+  if (flagged.length === 1 && flagged[0] !== undefined) return flagged[0].ref;
+  if (infos.length === 1 && infos[0] !== undefined) return infos[0].ref;
+  if (infos.length > 1 && infos.every((info) => info.recencyMs !== undefined)) {
+    const sorted = [...infos].sort((a, b) => (b.recencyMs ?? 0) - (a.recencyMs ?? 0));
+    const [newest, next] = sorted;
+    if (newest !== undefined && next !== undefined && (newest.recencyMs ?? 0) > (next.recencyMs ?? 0)) {
+      return newest.ref;
+    }
+  }
+  return undefined;
 }
 
 /** True for a record the Gateway marks as still streaming. */

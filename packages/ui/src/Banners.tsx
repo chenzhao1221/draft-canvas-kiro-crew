@@ -74,8 +74,8 @@ export function StatusBanners({
   if (snapshot.fidelity === 'context-only') {
     items.push(
       <Banner key="fidelity" level="warning">
-        Your changes reach the agent for one turn only. They are not saved in the chat, so after a reload they will not
-        appear in the conversation history.
+        Your changes go to the agent when you send your message. Whether they stay in the saved chat history after a
+        reload has not been confirmed for {snapshot.host.info.displayName} yet, so do not rely on them appearing there.
       </Banner>,
     );
   }
