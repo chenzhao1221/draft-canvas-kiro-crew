@@ -1,3 +1,11 @@
-// Placeholder entry so `tsc -b` has something to compile before the core public API lands (T-21).
-// Kiro owns this file; replace it with the real exports from `src/index.ts`.
-export {};
+// Public API of @draft-canvas/core (T-21). Host-agnostic: no DOM, no host SDK.
+// Types of the host adapter contract: docs/ADAPTER_INTERFACE.md section 4.
+
+export * from './adapter';
+export * from './text';
+export * from './fence';
+export * from './versions';
+export * from './changelog';
+export * from './selection';
+export * from './review';
+export * from './session';

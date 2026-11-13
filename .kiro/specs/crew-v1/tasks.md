@@ -21,49 +21,52 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
   - Restate AI §10–12 for model and user readers: three fences, attributes, fence-length rule, SEARCH/REPLACE rules (unique match, cumulative, last wins, marker conflict), selection coordinates, worked examples (copy from AI). Link back to AI as normative.
   - Refs: REQ-22.2. Done when: every rule matches AI §10–12 word for word in meaning.
 
-- [ ] **T-03 [kiro] Workspace manifests (no install)**
+- [x] **T-03 [kiro] Workspace manifests (no install)**
   - Root `package.json` (private, npm workspaces: `packages/core`, `packages/ui`, `packages/hosts/kiro-crew`, `"license": "Apache-2.0"`), `tsconfig.base.json` (strict, ES2022, `moduleResolution: bundler`), one `package.json` + `tsconfig.json` per package.
   - Dependencies: core → `diff`; ui → `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/lang-markdown`, `@codemirror/merge`, optional `markdown-it`, peer `react`; kiro-crew → workspace deps, peer `react`, `react-dom`, `lucide-react`. Dev: `typescript`, `@types/react`, `@types/diff`. Never `@kirocrew/app-sdk`; add a local `src/types/kirocrew-app-sdk.d.ts` ambient declaration for the hooks used (D§7.2).
   - Only a `typecheck` script (`tsc -b`). No bundler, test or package scripts (those are WorkBuddy's).
   - Refs: REQ-15.4, REQ-18.1, REQ-20.4. Done when: files exist; nothing installed.
+  - Done by WorkBuddy (471d93e). The monorepo config landed in the T-04 commit.
 
-- [ ] **T-04 [workbuddy] Install dependencies (after owner approval)**
+- [x] **T-04 [workbuddy] Install dependencies (after owner approval)**
   - `npm install --registry=https://registry.npmmirror.com` at the root; report installed versions and licences; `npm run typecheck` on the empty packages.
   - Done when: lockfile created (left for the owner to commit) and versions reported.
+  - Done by WorkBuddy (471d93e).
 
 - [ ] **T-05 [kiro] Expand `NOTICE`**
   - Using T-04's report: one entry per third-party component (name, version range, licence, URL, what is used). Aider marker format, Continue.dev and Open Canvas as format/UX references without code. Host-provided packages listed as not redistributed.
   - Refs: REQ-20.2, REQ-20.3. Done when: every runtime dependency in the manifests has an entry.
 
-- [ ] **T-06 [workbuddy] Test harness**
+- [x] **T-06 [workbuddy] Test harness**
   - Headless runner for TypeScript packages (for example Vitest in node environment for core, jsdom for ui), `test` script per package, no browser windows. Fixture folder `fixtures/conformance/`.
   - Done when: an empty suite runs headless in CI-like mode.
+  - Done by WorkBuddy (e59daff).
 
 ## Phase 1: core (`packages/core`)
 
-- [ ] **T-10 [kiro] Adapter types** — `src/adapter/`: every type, `HostAdapterError`, `INTERFACE_VERSION`, exactly as AI §4.1–4.2. Refs: REQ-18.2. Done when: `tsc` passes and the doc and code agree field for field.
+- [x] **T-10 [kiro] Adapter types** — `src/adapter/`: every type, `HostAdapterError`, `INTERFACE_VERSION`, exactly as AI §4.1–4.2. Refs: REQ-18.2. Done when: `tsc` passes and the doc and code agree field for field.
 
-- [ ] **T-11 [kiro] Text utilities** — `src/text/`: `normalizeEol`, `splitLines`, `joinLines`, `codePointLength`, `utf16ToCodePoint`, `codePointToUtf16`, `utf8ByteLength`, `hashText` (FNV-1a 32 over UTF-8, 8 lowercase hex). Refs: REQ-1.6, REQ-12.4. Done when: all are pure functions; UTF-8 length and hashing are computed from code points, without `TextEncoder` or other globals.
+- [x] **T-11 [kiro] Text utilities** — `src/text/`: `normalizeEol`, `splitLines`, `joinLines`, `codePointLength`, `utf16ToCodePoint`, `codePointToUtf16`, `utf8ByteLength`, `hashText` (FNV-1a 32 over UTF-8, 8 lowercase hex). Refs: REQ-1.6, REQ-12.4. Done when: all are pure functions; UTF-8 length and hashing are computed from code points, without `TextEncoder` or other globals.
 
-- [ ] **T-12 [kiro] Fence scanner and attributes** — `src/fence/scan.ts`, `src/fence/attrs.ts`: line scanner per AI §10.1 (top-level only, tracks backtick and tilde fences, indent 0–3, closing length ≥ opening, unclosed to end), attribute parser/formatter (quotes, `\"`, `\\`, bare values, last key wins). Refs: REQ-1.1, 1.3, 1.5, 1.8, 3.3.
+- [x] **T-12 [kiro] Fence scanner and attributes** — `src/fence/scan.ts`, `src/fence/attrs.ts`: line scanner per AI §10.1 (top-level only, tracks backtick and tilde fences, indent 0–3, closing length ≥ opening, unclosed to end), attribute parser/formatter (quotes, `\"`, `\\`, bare values, last key wins). Refs: REQ-1.1, 1.3, 1.5, 1.8, 3.3.
 
-- [ ] **T-13 [kiro] Fence parsers** — `parseDraftFences`, `parseChangelogFences` (Begin/End Patch, blocks), `parseRewriteFences`; id regex and numeric validation per AI §10.2; malformed → ignored. Refs: REQ-1.2, 1.4, 1.7, 4.6.
+- [x] **T-13 [kiro] Fence parsers** — `parseDraftFences`, `parseChangelogFences` (Begin/End Patch, blocks), `parseRewriteFences`; id regex and numeric validation per AI §10.2; malformed → ignored. Refs: REQ-1.2, 1.4, 1.7, 4.6.
 
-- [ ] **T-14 [kiro] Fence generators** — `fenceLengthFor`, `formatDraftFence`, `formatChangelogFence` (canonical text), `formatRewriteMessage`. Round-trip with T-13. Refs: REQ-3.1–3.3.
+- [x] **T-14 [kiro] Fence generators** — `fenceLengthFor`, `formatDraftFence`, `formatChangelogFence` (canonical text), `formatRewriteMessage`. Round-trip with T-13. Refs: REQ-3.1–3.3.
 
-- [ ] **T-15 [kiro] Stream tracker** — `src/fence/stream.ts` `StreamTracker` per D§5.2: append deltas per message id, hold incomplete last line, report open/closed draft previews, never commit. Refs: REQ-5.1, 5.2.
+- [x] **T-15 [kiro] Stream tracker** — `src/fence/stream.ts` `StreamTracker` per D§5.2: append deltas per message id, hold incomplete last line, report open/closed draft previews, never commit. Refs: REQ-5.1, 5.2.
 
-- [ ] **T-16 [kiro] Version store and rebuild** — `src/versions/`: `rebuild(messages)`, `applyAssistantMessage`, last-fence rule, numbering by appearance, rev as hint, dedupe by message id + text hash, unclosed-fence notices. Refs: REQ-2.1–2.6, 4.2, 4.3, 5.3.
+- [x] **T-16 [kiro] Version store and rebuild** — `src/versions/`: `rebuild(messages)`, `applyAssistantMessage`, last-fence rule, numbering by appearance, rev as hint, dedupe by message id + text hash, unclosed-fence notices. Refs: REQ-2.1–2.6, 4.2, 4.3, 5.3.
 
-- [ ] **T-17 [kiro] Changelog builder, applier, validator** — `src/changelog/` with jsdiff `diffLines`: hunks → blocks, insertion context, widening (before, then after, alternating), overlap merge, base-located apply, self-check with whole-document fallback, `marker_conflict` and `no_changes` results. Refs: REQ-8.1–8.6; AI §11.
+- [x] **T-17 [kiro] Changelog builder, applier, validator** — `src/changelog/` with jsdiff `diffLines`: hunks → blocks, insertion context, widening (before, then after, alternating), overlap merge, base-located apply, self-check with whole-document fallback, `marker_conflict` and `no_changes` results. Refs: REQ-8.1–8.6; AI §11.
 
-- [ ] **T-18 [kiro] Selection coordinates** — `src/selection/`: `toRewriteRequest` (1-based lines, code-point offsets, end exclusive, body = exact selection), `mapWorkingRangeToBase` (null if overlapping edits). Refs: REQ-12.2–12.5; AI §12.
+- [x] **T-18 [kiro] Selection coordinates** — `src/selection/`: `toRewriteRequest` (1-based lines, code-point offsets, end exclusive, body = exact selection), `mapWorkingRangeToBase` (null if overlapping edits). Refs: REQ-12.2–12.5; AI §12.
 
-- [ ] **T-19 [kiro] Review model** — `src/review/`: `computeHunks(left, right)`, `resolveReview(left, right, decisions)`. Refs: REQ-13.3, 13.4.
+- [x] **T-19 [kiro] Review model** — `src/review/`: `computeHunks(left, right)`, `resolveReview(left, right, decisions)`. Refs: REQ-13.3, 13.4.
 
-- [ ] **T-20 [kiro] `DraftSessionController`** — `src/session/`: lifecycle of AI §5 (subscribe, buffer, attach, rebuild, apply buffered, reconnect, session switch), working-copy load/save with 500 ms debounce, status derivation (D§3.1), staging (`stage()` → `injectNextTurn`), sent detection (AI §8.2), rewrite (`sendRewrite()` → `sendNow`), review state, `setActive(boolean)` with catch-up fetch, notices, snapshot subscription. Injectable clock and storage. Refs: REQ-4, 6, 7.2–7.4, 9, 10, 12, 13.1, 16.2, 19.
+- [x] **T-20 [kiro] `DraftSessionController`** — `src/session/`: lifecycle of AI §5 (subscribe, buffer, attach, rebuild, apply buffered, reconnect, session switch), working-copy load/save with 500 ms debounce, status derivation (D§3.1), staging (`stage()` → `injectNextTurn`), sent detection (AI §8.2), rewrite (`sendRewrite()` → `sendNow`), review state, `setActive(boolean)` with catch-up fetch, notices, snapshot subscription. Injectable clock and storage. Refs: REQ-4, 6, 7.2–7.4, 9, 10, 12, 13.1, 16.2, 19.
 
-- [ ] **T-21 [kiro] Core public API and doc sync** — `src/index.ts` exports; re-read `docs/ADAPTER_INTERFACE.md` and fix any drift (types, function names in AI §4.2, §14.1). Refs: REQ-18.2, 22.1.
+- [x] **T-21 [kiro] Core public API and doc sync** — `src/index.ts` exports; re-read `docs/ADAPTER_INTERFACE.md` and fix any drift (types, function names in AI §4.2, §14.1). Refs: REQ-18.2, 22.1.
 
 - [ ] **T-22 [workbuddy] Core unit tests** — fences (nesting, 4+ backticks, attrs, repeated ids in one reply, user-message fences, fences inside other blocks, unclosed), stream tracker, rebuild idempotence (rebuild == incremental), changelog (AI §11.3–11.5 examples, widening, overlap merge, deletion, empty base, marker conflict, apply(base) == working on random edits), code points (CJK, emoji, AI §12.3 example), review resolution, status derivation, controller with a fake adapter.
 

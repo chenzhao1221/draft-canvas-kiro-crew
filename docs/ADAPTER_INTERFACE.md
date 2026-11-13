@@ -513,7 +513,7 @@ The body is exactly: the line `*** Begin Patch`, one or more blocks, the line `*
 
 ### 11.2 Rules
 
-1. **Line model.** Documents are split on `\n`. SEARCH and REPLACE are whole lines. A block with zero REPLACE lines deletes the SEARCH lines. A REPLACE section with one empty line inserts one empty line.
+1. **Line model.** Documents are split on `\n`. SEARCH and REPLACE are whole lines. A block with zero REPLACE lines deletes the SEARCH lines. A REPLACE section with one empty line inserts one empty line. In the `SearchReplaceBlock` strings of section 4.2 the empty string means zero lines, so the builder never emits a block whose SEARCH or REPLACE is a single empty line unless that block covers the whole base; it adds context lines instead.
 2. **Base.** All SEARCH text refers to version `from`, the latest committed version at the time the changelog was built.
 3. **Unique match.** Each SEARCH line sequence MUST occur exactly once in the base as a contiguous run of lines. The builder adds context lines (one before, then one after, alternating; the other side when one side runs out) until it is unique. The whole base document is always unique, so this terminates.
 4. **Non-empty SEARCH.** SEARCH has at least one line, except when the base body is empty; then a single block with empty SEARCH sets the whole text. Pure insertions include at least one neighbouring base line (the line before, or the line after when inserting at the top).
