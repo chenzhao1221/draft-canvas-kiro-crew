@@ -14,7 +14,8 @@
     "typecheck": "tsc -b",
     "test": "npm run test --workspaces --if-present",
     "build": "tsc -b",
-    "package:crew": "node scripts/package-crew.mjs"
+    "package:crew": "node scripts/package-crew.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

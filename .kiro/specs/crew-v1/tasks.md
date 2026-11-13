@@ -126,6 +126,6 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 - [x] **T-61 [kiro] Final sync of `docs/ADAPTER_INTERFACE.md`** — align with final core types, T-40 findings in AI §16 (remove resolved *verify* marks), and T-49 results. Keep `interfaceVersion` `'1'`; changes additive only. Refs: REQ-18.2, 22.1.
   - Done in Round 3 without T-49 results: section 16 matches the adapter (`sendNow` POST with an unverified body plus one `openChat` fallback, `injectNextTurn` reported as `context-only` until section 8.1, history `window`, no skill in the manifest). The *verify* marks stay until the traffic recordings and the reload test exist.
 
-- [ ] **T-62 [workbuddy] Licence check** — compare `NOTICE` with installed dependencies (`npm ls --all` licences); report gaps; confirm host-provided packages are not in the bundle. Refs: REQ-20.
+- [x] **T-62 [workbuddy] Licence check** — compare `NOTICE` with installed dependencies (`npm ls --all` licences); report gaps; confirm host-provided packages are not in the bundle. Refs: REQ-20.
 
 - [ ] **T-63 [workbuddy] End-to-end acceptance run** — script and checklist for REQ-21.1–21.5 in the owner's Crew (owner drives the chat; tester observes, headless where possible, no extra windows); record results next to T-49's report.
