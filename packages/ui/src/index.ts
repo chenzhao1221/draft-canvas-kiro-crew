@@ -1,3 +1,8 @@
-// Placeholder entry so `tsc -b` has something to compile before the panel shell lands (T-30).
-// Kiro owns this file; replace it with the real `DraftCanvasPanel` export.
-export {};
+// Public API of @draft-canvas/ui (T-30..T-37). The panel depends only on the public API of
+// @draft-canvas/core and on an injected HostAdapter; it imports no host SDK.
+export { DraftCanvasPanel } from './DraftCanvasPanel';
+export type { DraftCanvasPanelProps } from './DraftCanvasPanel';
+export { useDraftSession } from './useDraftSession';
+export type { DraftSession } from './useDraftSession';
+export { LABEL_ADD, LABEL_ALREADY, LABEL_UPDATE, stageButtonState } from './StagingBar';
+export type { StageButtonState } from './StagingBar';

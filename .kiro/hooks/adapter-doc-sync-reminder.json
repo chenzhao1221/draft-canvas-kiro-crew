@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Adapter doc sync reminder",
+      "trigger": "PostFileSave",
+      "description": "When a file under packages/core/src/adapter/ is saved, print a reminder to update docs/ADAPTER_INTERFACE.md in the same change. Command only; exits 0; runs no tests or packaging.",
+      "matcher": "packages[\\\\/]core[\\\\/]src[\\\\/]adapter[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/remind-adapter-doc.mjs",
+        "timeout": 10
+      }
+    }
+  ]
+}

@@ -13,11 +13,11 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 
 ## Phase 0: groundwork
 
-- [ ] **T-01 [kiro] Agent hook: adapter doc sync reminder**
-  - Create one Kiro agent hook in `.kiro/hooks/` that fires when files under `packages/core/src/adapter/` are saved and asks the agent to update `docs/ADAPTER_INTERFACE.md` in the same change. No hook runs tests or packaging.
+- [x] **T-01 [kiro] Agent hook: adapter doc sync reminder**
+  - Create one Kiro hook in `.kiro/hooks/` that fires when files under `packages/core/src/adapter/` are saved and runs a command-only script (`.kiro/hooks/remind-adapter-doc.mjs`) that prints a reminder to update `docs/ADAPTER_INTERFACE.md` in the same change. It never injects a prompt; no hook runs tests or packaging.
   - Refs: REQ-18.6. Done when: the hook file exists and names only that path pattern.
 
-- [ ] **T-02 [kiro] Write `docs/FENCE_SPEC.md`**
+- [x] **T-02 [kiro] Write `docs/FENCE_SPEC.md`**
   - Restate AI §10–12 for model and user readers: three fences, attributes, fence-length rule, SEARCH/REPLACE rules (unique match, cumulative, last wins, marker conflict), selection coordinates, worked examples (copy from AI). Link back to AI as normative.
   - Refs: REQ-22.2. Done when: every rule matches AI §10–12 word for word in meaning.
 
@@ -33,7 +33,7 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
   - Done when: lockfile created (left for the owner to commit) and versions reported.
   - Done by WorkBuddy (471d93e).
 
-- [ ] **T-05 [kiro] Expand `NOTICE`**
+- [x] **T-05 [kiro] Expand `NOTICE`**
   - Using T-04's report: one entry per third-party component (name, version range, licence, URL, what is used). Aider marker format, Continue.dev and Open Canvas as format/UX references without code. Host-provided packages listed as not redistributed.
   - Refs: REQ-20.2, REQ-20.3. Done when: every runtime dependency in the manifests has an entry.
 
@@ -74,39 +74,39 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 
 ## Phase 2: UI (`packages/ui`)
 
-- [ ] **T-30 [kiro] Panel shell** — `DraftCanvasPanel({ adapter, active, openHint })`, `useDraftSession`, draft list, banners (fidelity, window, connection, stale-base), notices, empty state with `openHint`. Refs: REQ-4.4, 14.3, 15.6, 19.1–19.3.
+- [x] **T-30 [kiro] Panel shell** — `DraftCanvasPanel({ adapter, active, openHint })`, `useDraftSession`, draft list, banners (fidelity, window, connection, stale-base), notices, empty state with `openHint`. Refs: REQ-4.4, 14.3, 15.6, 19.1–19.3.
 
-- [ ] **T-31 [kiro] Editor** — CodeMirror 6 view (markdown/plain, wrapping), read-only for older versions and previews, change events to the controller, UTF-16 ↔ code-point conversion at the boundary. Refs: REQ-6.1–6.3, 12.4.
+- [x] **T-31 [kiro] Editor** — CodeMirror 6 view (markdown/plain, wrapping), read-only for older versions and previews, change events to the controller, UTF-16 ↔ code-point conversion at the boundary. Refs: REQ-6.1–6.3, 12.4.
 
-- [ ] **T-32 [kiro] Version pager and compare** — prev/next/latest, "vN of M", read-only compare of two versions via `@codemirror/merge`, "Show my changes" diff. Refs: REQ-6.4, 14.1, 14.2.
+- [x] **T-32 [kiro] Version pager and compare** — prev/next/latest, "vN of M", read-only compare of two versions via `@codemirror/merge`, "Show my changes" diff. Refs: REQ-6.4, 14.1, 14.2.
 
-- [ ] **T-33 [kiro] Streaming preview** — read-only preview with "streaming" badge; removed on done; unclosed notice. Refs: REQ-5.1–5.4.
+- [x] **T-33 [kiro] Streaming preview** — read-only preview with "streaming" badge; removed on done; unclosed notice. Refs: REQ-5.1–5.4.
 
-- [ ] **T-34 [kiro] Staging action bar** — "Add changes to my message" (disabled when staged, "Update changes in my message" when staged-stale), result message, stale warning, too-large and marker-conflict notices, "Discard changes" with confirm. Refs: REQ-6.6, 8.5, 9.1–9.6, 10.2.
+- [x] **T-34 [kiro] Staging action bar** — "Add changes to my message" (disabled when staged, "Update changes in my message" when staged-stale), result message, stale warning, too-large and marker-conflict notices, "Discard changes" with confirm. Refs: REQ-6.6, 8.5, 9.1–9.6, 10.2.
 
-- [ ] **T-35 [kiro] Review view** — merge view with per-hunk Accept/Reject, Accept all/Reject all, Done → `resolveReview`. Refs: REQ-13.1–13.4.
+- [x] **T-35 [kiro] Review view** — merge view with per-hunk Accept/Reject, Accept all/Reject all, Done → `resolveReview`. Refs: REQ-13.1–13.4.
 
-- [ ] **T-36 [kiro] Rewrite popover** — on non-empty selection in the latest version; instruction field; Send disabled for empty instruction or selection over unsent edits (with the D§5.5 message); pending state; no-new-version notice. Refs: REQ-12.1–12.8.
+- [x] **T-36 [kiro] Rewrite popover** — on non-empty selection in the latest version; instruction field; Send disabled for empty instruction or selection over unsent edits (with the D§5.5 message); pending state; no-new-version notice. Refs: REQ-12.1–12.8.
 
-- [ ] **T-37 [kiro] Visibility gating** — `active === false`: no previews rendered, no animation, no timers except storage flush; `undefined` = visible; catch-up via controller. Refs: REQ-16.1–16.3.
+- [x] **T-37 [kiro] Visibility gating** — `active === false`: no previews rendered, no animation, no timers except storage flush; `undefined` = visible; catch-up via controller. Refs: REQ-16.1–16.3.
 
 - [ ] **T-38 [workbuddy] UI tests** — headless (jsdom) component tests with a fake adapter: staging button states, review resolution, rewrite gating, visibility gating.
 
 ## Phase 3: Kiro Crew adapter and App (`packages/hosts/kiro-crew`)
 
-- [ ] **T-40 [kiro] Read-only Crew verification (V-1 … V-9)** — answer D§7.7 items from the local Crew 0.12.2 docs (`kiro_crew\docs\apps.md`, `mcp-apps.md`, `steering-and-hooks.md`) and SDK docs, read-only; do not modify the Crew install. Write findings to `docs/hosts/kiro-crew.md`. Where unresolved, use the D§7.7 default and say so.
+- [x] **T-40 [kiro] Read-only Crew verification (V-1 … V-9)** — answer D§7.7 items from the local Crew 0.12.2 docs (`kiro_crew\docs\apps.md`, `mcp-apps.md`, `steering-and-hooks.md`) and SDK docs, read-only; do not modify the Crew install. Write findings to `docs/hosts/kiro-crew.md`. Where unresolved, use the D§7.7 default and say so.
 
-- [ ] **T-41 [kiro] `app.json`** — per D§7.4 and T-40: id `draft-canvas`, "Draft Canvas", `minKiroCrewVersion` `0.12.2`, one `panelTabs` entry (`id: draft-canvas`, entry without `ui/`, lucide icon), `permissions.api` with exactly the three routes, skill reference if V-8 allows. No MCP App, no `ui.pages`. Refs: REQ-15.1–15.5.
+- [x] **T-41 [kiro] `app.json`** — per D§7.4 and T-40: id `draft-canvas`, "Draft Canvas", `minKiroCrewVersion` `0.12.2`, one `panelTabs` entry (`id: draft-canvas`, entry without `ui/`, lucide icon), `permissions.api` with exactly the three routes, skill reference if V-8 allows. No MCP App, no `ui.pages`. Refs: REQ-15.1–15.5.
 
-- [ ] **T-42 [kiro] Bindings and panel entry** — `src/bindings.ts`, `src/panel.tsx`: call `useAppApi`, `useChatLauncher`, `useAppEvents` (three frames), `useAppInfo`, `useTheme`; build `CrewBindings`; construct the adapter once; render `<DraftCanvasPanel adapter active openHint="Open Draft Canvas from the chat side-panel + menu." />`. Refs: REQ-15.4, 15.6, 16.
+- [x] **T-42 [kiro] Bindings and panel entry** — `src/bindings.ts`, `src/panel.tsx`: call `useAppApi`, `useChatLauncher`, `useAppEvents` (three frames), `useAppInfo`, `useTheme`; build `CrewBindings`; construct the adapter once; render `<DraftCanvasPanel adapter active openHint="Open Draft Canvas from the chat side-panel + menu." />`. Refs: REQ-15.4, 15.6, 16.
 
-- [ ] **T-43 [kiro] Frame and history mapping** — `src/frames.ts`, `src/history.ts`: map recorded payload shapes (T-40) to `HostEvent` / `Message`; one `assistant_done` per message id with persisted text (history fetch if needed); stable ids. Refs: REQ-4.1, 5; AI §6, §9.
+- [x] **T-43 [kiro] Frame and history mapping** — `src/frames.ts`, `src/history.ts`: map recorded payload shapes (T-40) to `HostEvent` / `Message`; one `assistant_done` per message id with persisted text (history fetch if needed); stable ids. Refs: REQ-4.1, 5; AI §6, §9.
 
-- [ ] **T-44 [kiro] `KiroCrewAdapter`** — `src/adapter.ts`: info, capabilities (D§7.3), lifecycle, `getActiveSession`/`setSlot`/`session_changed`, `listSessions`, `getHistory`, `injectNextTurn` via `openChat({ slotKey, message, autoSend: false })` with separator per V-6, `sendNow` via `POST /api/chat` (or V-5 default), HTTP → `HostAdapterError` mapping, no automatic resend. Refs: REQ-9.2, 9.7, 12.7, 18.3, 19.
+- [x] **T-44 [kiro] `KiroCrewAdapter`** — `src/adapter.ts`: info, capabilities (D§7.3), lifecycle, `getActiveSession`/`setSlot`/`session_changed`, `listSessions`, `getHistory`, `injectNextTurn` via `openChat({ slotKey, message, autoSend: false })` with separator per V-6, `sendNow` via `POST /api/chat` (or V-5 default), HTTP → `HostAdapterError` mapping, no automatic resend. Refs: REQ-9.2, 9.7, 12.7, 18.3, 19.
 
-- [ ] **T-45 [kiro] `LocalStorageWorkingCopies`** — `src/storage.ts`: key `draft-canvas:v1:wc:<enc(sessionId)>:<enc(draftId)>`, JSON, `list(sessionId)` by prefix, errors → `host_error`. Refs: REQ-7.1–7.3.
+- [x] **T-45 [kiro] `LocalStorageWorkingCopies`** — `src/storage.ts`: key `draft-canvas:v1:wc:<enc(sessionId)>:<enc(draftId)>`, JSON, `list(sessionId)` by prefix, errors → `host_error`. Refs: REQ-7.1–7.3.
 
-- [ ] **T-46 [kiro] Draft-fence skill** — `skill/draft-fence.md` per D§7.5, under one page, plus install instructions if V-8 requires manual install. Refs: REQ-17.1–17.3.
+- [x] **T-46 [kiro] Draft-fence skill** — `skill/draft-fence.md` per D§7.5, under one page, plus install instructions if V-8 requires manual install. Refs: REQ-17.1–17.3.
 
 - [ ] **T-47 [workbuddy] Adapter tests with recorded traffic** — record Gateway JSON and WebSocket frames from a local Crew (headless capture, no new Crew windows) or use owner-provided recordings; test mapping, error mapping, storage, single `assistant_done`.
 

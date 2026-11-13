@@ -724,6 +724,8 @@ Rules:
     active?: boolean;
     /** Text for the "how to open this panel" hint on hosts without canAutoOpenPanel. */
     openHint?: string;
+    /** Optional CSS custom properties (`--dc-*`) applied to the panel root. Additive; hosts may ignore it. */
+    cssVariables?: Record<string, string>;
   }
   export function DraftCanvasPanel(props: DraftCanvasPanelProps): JSX.Element;
   ```

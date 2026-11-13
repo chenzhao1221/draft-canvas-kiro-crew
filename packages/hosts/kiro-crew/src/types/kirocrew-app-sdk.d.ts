@@ -7,6 +7,11 @@
  * and the adapter. They are not an implementation and carry no behaviour.
  *
  * Keep in sync with `design.md` D§7.2 and `docs/ADAPTER_INTERFACE.md` §16.
+ *
+ * Status: shapes are taken from the design and the r0 research notes, not from the SDK itself. Whether
+ * `useAppApi()` resolves to parsed JSON, how it reports HTTP errors, what `useAppEvents` payloads contain
+ * and how `openChat` behaves are unverified (see `docs/hosts/kiro-crew.md`). The adapter treats every
+ * payload as `unknown`.
  */
 
 declare module '@kirocrew/app-sdk' {
