@@ -62,10 +62,19 @@ function messageOf(err: unknown): string {
   return 'Kiro Crew request failed';
 }
 
+/**
+ * The Crew 0.12.2 app-sdk refuses a path the user has not approved before any request is made, with an
+ * `AppApiPermissionError` that carries no HTTP status ("[app-sdk] App "x" not permitted to access /path").
+ */
+function isSdkPermissionError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AppApiPermissionError';
+}
+
 export function toHostAdapterError(err: unknown): HostAdapterError {
   if (err instanceof HostAdapterError) return err;
-  const status = httpStatusOf(err);
   const message = messageOf(err);
+  if (isSdkPermissionError(err)) return new HostAdapterError('permission_denied', message, { cause: err });
+  const status = httpStatusOf(err);
   switch (status) {
     case 403:
       return new HostAdapterError('permission_denied', message, { cause: err });

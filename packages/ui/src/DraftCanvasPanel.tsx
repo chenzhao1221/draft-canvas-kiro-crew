@@ -466,6 +466,16 @@ export function DraftCanvasPanel({
     ) : null;
 
   const noSession = snapshot.phase === 'ready' && snapshot.session === null;
+  // Without the API grant nothing can be read, so "no chat" or "no drafts" would be misleading.
+  const permissionDenied = drafts.length === 0 && snapshot.notices.some((n) => n.code === 'permission_denied');
+  const permissionBox = permissionDenied ? (
+    <div style={bannerStyle('warning')} role="alert" data-testid="permission-needed">
+      <div>
+        <div style={styles.title}>{t('permission.title')}</div>
+        <div>{t('permission.how', { host: snapshot.host.info.displayName })}</div>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <I18nContext.Provider value={i18n}>
@@ -503,7 +513,9 @@ export function DraftCanvasPanel({
           </div>
         ) : null}
 
-        {noSession ? (
+        {permissionBox}
+
+        {noSession && !permissionDenied ? (
           <div style={{ ...styles.box, ...styles.muted }} data-testid="no-session">
             {snapshot.sessions.length > 0 ? (
               <div>{t('nosession.pick')}</div>
@@ -521,7 +533,7 @@ export function DraftCanvasPanel({
         ) : null}
 
         {selected === undefined ? (
-          noSession ? null : <EmptyState openHint={openHint} phase={snapshot.phase} />
+          noSession || permissionDenied ? null : <EmptyState openHint={openHint} phase={snapshot.phase} />
         ) : (
           <DraftBody
             controller={controller}

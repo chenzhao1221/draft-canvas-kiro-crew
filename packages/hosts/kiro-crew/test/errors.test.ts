@@ -50,6 +50,12 @@ describe('toHostAdapterError', () => {
     expect(mapped.options.cause).toBe(original);
   });
 
+  it('maps the SDK refusal of an unapproved path to permission_denied', () => {
+    const sdkError = new Error('[app-sdk] App "draft-canvas" not permitted to access /api/chat/slots. Declared: []');
+    sdkError.name = 'AppApiPermissionError';
+    expect(toHostAdapterError(sdkError).code).toBe('permission_denied');
+  });
+
   it('passes an existing HostAdapterError through unchanged', () => {
     const original = new HostAdapterError('payload_too_large', 'Too big');
     expect(toHostAdapterError(original)).toBe(original);

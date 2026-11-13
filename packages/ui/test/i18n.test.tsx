@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DraftSessionController } from '@draft-canvas/core';
+import { DraftSessionController, HostAdapterError } from '@draft-canvas/core';
 import { DraftCanvasPanel, LABEL_ADD, createI18n, localeFromTag, parseLocale, resolveLocale, stageButtonState } from '../src/index';
 import { I18nContext, messageTable, type MessageKey } from '../src/i18n';
 import { ReviewView } from '../src/ReviewView';
@@ -253,6 +253,22 @@ describe('panel in Chinese', () => {
     render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
     await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
     expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
+  });
+
+  it('asks for the permission grant instead of showing "no drafts" when the host refuses', async () => {
+    class DeniedHost extends UiFakeHost {
+      override async getActiveSession(): Promise<never> {
+        throw new HostAdapterError('permission_denied', 'not permitted');
+      }
+      override async listSessions(): Promise<never> {
+        throw new HostAdapterError('permission_denied', 'not permitted');
+      }
+    }
+    render(<DraftCanvasPanel adapter={new DeniedHost()} locale="zh-CN" />);
+    await waitFor(() => expect(screen.getByTestId('permission-needed')).toBeDefined());
+    expect(screen.getByTestId('permission-needed').textContent).toContain('批准它的权限');
+    expect(screen.queryByTestId('empty-state')).toBeNull();
+    expect(screen.queryByTestId('no-session')).toBeNull();
   });
 });
 

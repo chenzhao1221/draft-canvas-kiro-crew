@@ -111,6 +111,9 @@ const en = {
     'No chat is selected yet. Pick the chat you are working in from the list above, and its drafts will appear here.',
   'nosession.none': 'No chat found. Open or start a chat, then check again.',
   'nosession.checkAgain': 'Check again',
+  'permission.title': 'Draft Canvas is not allowed to read this chat yet',
+  'permission.how':
+    'Open Draft Canvas in the {host} Apps page and approve its permissions. Then close this tab and open it again.',
 
   // Rewrite popover
   'rewrite.title': 'Rewrite selection',
@@ -253,6 +256,8 @@ const zhCN: Record<MessageKey, string> = {
   'nosession.pick': '还没有选择对话。请从上方列表中选出你正在使用的对话，它的草稿会显示在这里。',
   'nosession.none': '没有找到对话。请打开或新建一个对话，然后再检查一次。',
   'nosession.checkAgain': '重新检查',
+  'permission.title': 'Draft Canvas 还没有读取对话的权限',
+  'permission.how': '请到 {host} 的应用页打开 Draft Canvas，批准它的权限。然后关掉这个标签，重新打开。',
 
   'rewrite.title': '改写所选内容',
   'rewrite.line': '第 {n} 行',
