@@ -50,9 +50,9 @@ function accessMode(readOnly: boolean): Extension {
 }
 
 const baseTheme = EditorView.theme({
-  '&': { fontSize: '13px', background: 'transparent', color: 'inherit' },
+  '&': { fontSize: 'var(--dc-editor-font-size, 13px)', background: 'transparent', color: 'inherit' },
   '.cm-content': { padding: '6px 4px', fontFamily: 'inherit' },
-  '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },
+  '.cm-scroller': { fontFamily: 'var(--dc-editor-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)' },
   '&.cm-focused': { outline: 'none' },
 });
 

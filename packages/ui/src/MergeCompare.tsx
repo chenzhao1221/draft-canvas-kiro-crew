@@ -14,8 +14,8 @@ export interface MergeCompareProps {
 }
 
 const readOnlyTheme = EditorView.theme({
-  '&': { fontSize: '13px', background: 'transparent', color: 'inherit' },
-  '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },
+  '&': { fontSize: 'var(--dc-editor-font-size, 13px)', background: 'transparent', color: 'inherit' },
+  '.cm-scroller': { fontFamily: 'var(--dc-editor-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)' },
 });
 
 /**

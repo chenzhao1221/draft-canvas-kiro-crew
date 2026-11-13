@@ -8,6 +8,15 @@ import { ReviewView } from './ReviewView';
 import { RewritePopover } from './RewritePopover';
 import { StagingBar } from './StagingBar';
 import { bannerStyle, styles } from './styles';
+import {
+  EDITOR_FONTS,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  clampFontSize,
+  parseTextStyle,
+  textStyleVariables,
+  type TextStyle,
+} from './textStyle';
 import { useDraftSession } from './useDraftSession';
 
 /** Props of the panel (ADAPTER_INTERFACE section 14.1). */
@@ -34,6 +43,10 @@ export interface DraftCanvasPanelProps {
   storedLocale?: string | null;
   /** Called when the user picks a language with the header toggle, so the host can persist it. */
   onLocaleChange?: (locale: Locale) => void;
+  /** The text size and font the user chose earlier (JSON from `serializeTextStyle`); read once, on mount. */
+  storedTextStyle?: string | null;
+  /** Called when the user changes the text size or font, so the host can persist it. */
+  onTextStyleChange?: (style: TextStyle) => void;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -86,7 +99,7 @@ const LANGUAGE_CHOICES: ReadonlyArray<{ locale: Locale; label: string; lang: str
 function LanguageToggle({ current, onChoose }: { current: Locale; onChoose: (locale: Locale) => void }): ReactElement {
   const { t } = useI18n();
   return (
-    <div style={{ ...styles.row, justifyContent: 'flex-end' }} role="group" aria-label={t('lang.label')} data-testid="language-toggle">
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} role="group" aria-label={t('lang.label')} data-testid="language-toggle">
       {LANGUAGE_CHOICES.map((choice) => (
         <button
           key={choice.locale}
@@ -99,6 +112,56 @@ function LanguageToggle({ current, onChoose }: { current: Locale; onChoose: (loc
           {choice.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A− / size / A+ and a font menu for the draft text. */
+function TextStyleControls({ value, onChange }: { value: TextStyle; onChange: (next: TextStyle) => void }): ReactElement {
+  const { t } = useI18n();
+  const atMin = value.size <= MIN_FONT_SIZE;
+  const atMax = value.size >= MAX_FONT_SIZE;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }} role="group" aria-label={t('text.label')} data-testid="text-style">
+      <button
+        type="button"
+        style={{ ...styles.buttonSmall, ...(atMin ? styles.buttonDisabled : {}) }}
+        disabled={atMin}
+        aria-label={t('text.smaller')}
+        title={t('text.smaller')}
+        onClick={() => onChange({ ...value, size: clampFontSize(value.size - 1) })}
+      >
+        A−
+      </button>
+      <span style={styles.muted} data-testid="text-size">
+        {t('text.size', { n: value.size })}
+      </span>
+      <button
+        type="button"
+        style={{ ...styles.buttonSmall, ...(atMax ? styles.buttonDisabled : {}) }}
+        disabled={atMax}
+        aria-label={t('text.larger')}
+        title={t('text.larger')}
+        onClick={() => onChange({ ...value, size: clampFontSize(value.size + 1) })}
+      >
+        A+
+      </button>
+      <select
+        style={styles.select}
+        aria-label={t('text.font')}
+        data-testid="text-font"
+        value={value.font}
+        onChange={(e) => {
+          const font = EDITOR_FONTS.find((f) => f === e.target.value);
+          if (font !== undefined) onChange({ ...value, font });
+        }}
+      >
+        {EDITOR_FONTS.map((font) => (
+          <option key={font} value={font}>
+            {t(`font.${font}`)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -381,6 +444,8 @@ export function DraftCanvasPanel({
   locale,
   storedLocale,
   onLocaleChange,
+  storedTextStyle,
+  onTextStyleChange,
 }: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -401,14 +466,29 @@ export function DraftCanvasPanel({
     [onLocaleChange],
   );
   const languageToggle = <LanguageToggle current={i18n.locale} onChoose={chooseLocale} />;
+  const [textStyle, setTextStyle] = useState<TextStyle>(() => parseTextStyle(storedTextStyle ?? null));
+  const changeTextStyle = useCallback(
+    (next: TextStyle) => {
+      setTextStyle(next);
+      onTextStyleChange?.(next);
+    },
+    [onTextStyleChange],
+  );
+  const headerRow = (
+    <div style={{ ...styles.row, justifyContent: 'flex-end' }}>
+      <TextStyleControls value={textStyle} onChange={changeTextStyle} />
+      {languageToggle}
+    </div>
+  );
 
   const rootStyle = useMemo<CSSProperties>(
     () => ({
       ...styles.root,
       ...(cssVariables as CSSProperties | undefined),
+      ...(textStyleVariables(textStyle) as CSSProperties),
       ...(active === false ? styles.hidden : {}),
     }),
-    [cssVariables, active],
+    [cssVariables, active, textStyle],
   );
 
   const onSelectionChange = useCallback((range: SelectionRange | null) => {
@@ -421,7 +501,7 @@ export function DraftCanvasPanel({
     return (
       <I18nContext.Provider value={i18n}>
         <div style={rootStyle} data-testid="draft-canvas-panel" lang={i18n.locale}>
-          {languageToggle}
+          {headerRow}
           <div style={styles.muted}>{t('panel.starting')}</div>
         </div>
       </I18nContext.Provider>
@@ -485,7 +565,7 @@ export function DraftCanvasPanel({
         lang={i18n.locale}
         aria-hidden={active === false ? true : undefined}
       >
-        {languageToggle}
+        {headerRow}
         <StatusBanners snapshot={snapshot} controller={controller} />
 
         {sessionPicker !== null || drafts.length > 1 ? (

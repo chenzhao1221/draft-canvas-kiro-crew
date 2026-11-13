@@ -1,7 +1,19 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DraftSessionController, HostAdapterError } from '@draft-canvas/core';
-import { DraftCanvasPanel, LABEL_ADD, createI18n, localeFromTag, parseLocale, resolveLocale, stageButtonState } from '../src/index';
+import {
+  DEFAULT_TEXT_STYLE,
+  DraftCanvasPanel,
+  LABEL_ADD,
+  createI18n,
+  localeFromTag,
+  parseLocale,
+  parseTextStyle,
+  resolveLocale,
+  serializeTextStyle,
+  stageButtonState,
+  type TextStyle,
+} from '../src/index';
 import { I18nContext, messageTable, type MessageKey } from '../src/i18n';
 import { ReviewView } from '../src/ReviewView';
 import { RewritePopover } from '../src/RewritePopover';
@@ -269,6 +281,42 @@ describe('panel in Chinese', () => {
     expect(screen.getByTestId('permission-needed').textContent).toContain('批准它的权限');
     expect(screen.queryByTestId('empty-state')).toBeNull();
     expect(screen.queryByTestId('no-session')).toBeNull();
+  });
+});
+
+describe('text size and font', () => {
+  it('changes the editor variables, clamps the size and reports each change', async () => {
+    const changes: TextStyle[] = [];
+    render(
+      <DraftCanvasPanel
+        adapter={new UiFakeHost()}
+        locale="zh-CN"
+        storedTextStyle={JSON.stringify({ size: 23, font: 'mono' })}
+        onTextStyleChange={(s) => changes.push(s)}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('text-style')).toBeDefined());
+    const root = screen.getByTestId('draft-canvas-panel');
+    expect(root.style.getPropertyValue('--dc-editor-font-size')).toBe('23px');
+
+    const larger = screen.getByRole('button', { name: '放大字号' }) as HTMLButtonElement;
+    fireEvent.click(larger);
+    expect(root.style.getPropertyValue('--dc-editor-font-size')).toBe('24px');
+    expect(larger.disabled).toBe(true);
+
+    fireEvent.change(screen.getByTestId('text-font'), { target: { value: 'kai' } });
+    expect(root.style.getPropertyValue('--dc-editor-font')).toContain('KaiTi');
+    expect(changes).toEqual([
+      { size: 24, font: 'mono' },
+      { size: 24, font: 'kai' },
+    ]);
+  });
+
+  it('falls back to 13 px monospace for a missing or broken stored value', () => {
+    expect(parseTextStyle(null)).toEqual(DEFAULT_TEXT_STYLE);
+    expect(parseTextStyle('{not json')).toEqual(DEFAULT_TEXT_STYLE);
+    expect(parseTextStyle('{"size": 99, "font": "comic"}')).toEqual({ size: 24, font: 'mono' });
+    expect(parseTextStyle(serializeTextStyle({ size: 16, font: 'song' }))).toEqual({ size: 16, font: 'song' });
   });
 });
 

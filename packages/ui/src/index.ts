@@ -7,4 +7,16 @@ export type { DraftSession } from './useDraftSession';
 export { LABEL_ADD, LABEL_ALREADY, LABEL_UPDATE, stageButtonState } from './StagingBar';
 export type { StageButtonState } from './StagingBar';
 export { DEFAULT_LOCALE, createI18n, localeFromTag, parseLocale, resolveLocale } from './i18n';
+export {
+  DEFAULT_TEXT_STYLE,
+  EDITOR_FONTS,
+  FONT_STACKS,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  clampFontSize,
+  parseTextStyle,
+  serializeTextStyle,
+  textStyleVariables,
+} from './textStyle';
+export type { EditorFont, TextStyle } from './textStyle';
 export type { I18n, Locale, MessageKey, NavigatorLanguages, ResolveLocaleOptions } from './i18n';

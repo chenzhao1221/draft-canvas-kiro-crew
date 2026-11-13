@@ -4,6 +4,7 @@ import { DraftCanvasPanel } from '@draft-canvas/ui';
 import { KiroCrewAdapter } from './adapter';
 import type { CrewBindings } from './bindings';
 import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './locale';
+import { readStoredTextStyle, writeStoredTextStyle } from './textStyle';
 
 export { OPEN_HINT };
 
@@ -47,6 +48,7 @@ export default function DraftCanvasTab(): ReactElement {
 
   // Language: the user's stored toggle choice is read once; the panel resolves the rest (see locale.ts).
   const storedLocale = useMemo(() => readStoredLocale(), []);
+  const storedTextStyle = useMemo(() => readStoredTextStyle(), []);
 
   // The three frames the adapter turns into HostEvents. The hooks unsubscribe on cleanup.
   useAppEvents('chat_chunk', (payload) => adapter.handleFrame('chat_chunk', payload));
@@ -62,6 +64,8 @@ export default function DraftCanvasTab(): ReactElement {
       openHint={OPEN_HINTS}
       storedLocale={storedLocale}
       onLocaleChange={writeStoredLocale}
+      storedTextStyle={storedTextStyle}
+      onTextStyleChange={writeStoredTextStyle}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );
