@@ -110,7 +110,7 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 
 - [ ] **T-47 [workbuddy] Adapter tests with recorded traffic** — record Gateway JSON and WebSocket frames from a local Crew (headless capture, no new Crew windows) or use owner-provided recordings; test mapping, error mapping, storage, single `assistant_done`.
 
-- [ ] **T-48 [workbuddy] Packaging** — bundler config with `@kirocrew/app-sdk`, `react`, `react-dom`, `lucide-react` as externals; emit the app folder (`app.json`, `ui/<entry>`, skill) and a zip; verify install by copying into the Crew apps directory per Crew docs; check that the tab appears in the chat side-panel + menu.
+- [x] **T-48 [workbuddy] Packaging** — bundler config with `@kirocrew/app-sdk`, `react`, `react-dom`, `lucide-react` as externals; emit the app folder (`app.json`, `ui/<entry>`, skill) and a zip; verify install by copying into the Crew apps directory per Crew docs; check that the tab appears in the chat side-panel + menu.
 
 - [ ] **T-49 [workbuddy] Headless smoke and reload test (V-10)** — against the local Gateway: history fetch, staging via the composer path, user send, reload, check the persisted user message contains the changelog (AI §8.1); send a rewrite and check persistence. Report fidelity, Crew version and date.
 
