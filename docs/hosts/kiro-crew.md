@@ -80,6 +80,18 @@ A live check on 13 November 2026 (Asia/Singapore) showed that pressing **Update*
 
 Cause: a panel tab stays mounted while hidden, and Crew does not emit `app_reload` after an update unless the app is in dev mode (`installed.json` has `dev: false` for a normal install). Non-dev UI is served with `Cache-Control: no-cache` and an ETag, so a full window reload would revalidate, but the already-imported ESM module is kept until the tab is closed or the Crew window is reloaded. From 0.1.3 the manifest entry is the versioned bare name `panel-0.1.3.js`, so a remount loads a new URL. After Update, close the Draft Canvas tab and open it again from the **+ menu**, or reload the Crew window.
 
+## App updates and the permission grant
+
+An Update that changes `permissions.api` does not grant the new entries. Crew 0.12.2 stages them and records `grants_widened` / `staged` ("update added permissions.api/events entries; approve to grant them") in `~/.kiro/crew/security_events.jsonl`. Until the user approves them on the app's page, `~/.kiro/crew/apps/draft-canvas/approved-grants.json` holds `"api": []`.
+
+With no grant, the SDK refuses every call before it is sent, with an `AppApiPermissionError` that carries no HTTP status (`[app-sdk] App "draft-canvas" not permitted to access /api/chat/slots. Declared: []`). Up to 0.1.3 this mapped to `host_error`, and the panel showed "No drafts yet" with the error only in the notice list. This happened on 13 November 2026 and looked like a history-shape bug; the history was fine. From 0.1.4 the adapter maps `AppApiPermissionError` to `permission_denied`, and the panel shows "approve the permissions on the Apps page, then reopen this tab" instead of the empty or no-chat state.
+
+The real slot-detail shape from that chat is kept, shortened and sanitized, as `packages/hosts/kiro-crew/test/fixtures/crew-slot-detail-sample.json` and tested in `history.test.ts`: the draft fence is plain text in the assistant `content`, tool rows keep their output in `meta.output`, and regenerated replies carry `variants` with `content` holding the selected one.
+
+## Text size and font
+
+From 0.1.5 the panel header has A− / A+ (12 to 24 px, default 13) and a font menu (monospace, Song, Hei, Kai; default monospace). The panel sets `--dc-editor-font-size` and `--dc-editor-font` on its root, and the editor, compare and review views read them. The choice is stored in `localStorage` under `draft-canvas:v1:text-style` as JSON (`{"size":13,"font":"mono"}`).
+
 ## Other facts used (all from the r0 notes)
 
 - Crew version found when the research was done: 0.12.2. The Gateway listens on `http://localhost:5476` by default.
@@ -97,7 +109,7 @@ Because the items above are defaults, the adapter is written to degrade rather t
 - **Frames without a persisted id.** If a `chat_done` or `chat_message` frame lacks an id or text, the adapter reads the history for that slot and emits the last persisted message of that role. It emits `assistant_done` once per message id.
 - **Streaming ids.** Chunks use the frame's message id, or `stream:<slot>` if there is none. If the final message has a different id, the adapter emits `history_reset` right after `assistant_done`, and core rebuilds from history, which drops the preview.
 - **If frame ids differ from history ids**, an incremental update could count a version twice until the next rebuild (reconnect, reload, or the panel becoming visible again). Recorded traffic will show whether this happens.
-- **Errors.** Failed requests map to `HostAdapterError`: 403 `permission_denied`, 404 `session_not_found`, 413 `payload_too_large`, 429 `rate_limited` (with `Retry-After` when present), anything else `host_error`. How the SDK reports an HTTP status is unverified, so the status is looked up in `status`, `statusCode`, `response.status` and the message text. The adapter never retries a send; the only second attempt is the one `openChat` fallback described under V-5.
+- **Errors.** Failed requests map to `HostAdapterError`: the SDK's `AppApiPermissionError` (no status; see "App updates and the permission grant") and 403 `permission_denied`, 404 `session_not_found`, 413 `payload_too_large`, 429 `rate_limited` (with `Retry-After` when present), anything else `host_error`. How the SDK reports an HTTP status is unverified, so the status is looked up in `status`, `statusCode`, `response.status` and the message text. The adapter never retries a send; the only second attempt is the one `openChat` fallback described under V-5.
 - **Selection rewrite.** `sendNow` carries only the formatted `draft-rewrite` message (fence with the selection, coordinates and instruction, then the instruction). The whole document is sent only if the selection is the whole document.
 - **Connection state.** The SDK gives no connection events in the sources used, so the adapter emits none. The panel catches up by re-reading history when it becomes visible again.
 - **Storage.** Working copies live in the panel tab's `localStorage` under `draft-canvas:v1:wc:<encodeURIComponent(sessionId)>:<encodeURIComponent(draftId)>`. Records are validated on read; a corrupt record counts as missing. Write failures become `host_error` and the panel keeps the copy in memory.

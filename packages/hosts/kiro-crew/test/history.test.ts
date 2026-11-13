@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseDraftFences } from '@draft-canvas/core';
 import { mapHistory, mapSlotInfos, mapSlots, pickAutoSlot } from '../src/history';
 import { loadFixture } from './support/bindings';
 
@@ -121,5 +122,41 @@ describe('pickAutoSlot', () => {
   it('reads a current slot named on the list itself', () => {
     const infos = mapSlotInfos({ current: 'slot-b', slots: ['slot-a', 'slot-b'] });
     expect(infos.filter((info) => info.current).map((info) => info.ref.sessionId)).toEqual(['slot-b']);
+  });
+});
+
+/**
+ * The live chat that first showed "no drafts" (0.1.3, 13 November 2026). The cause was an unapproved API grant,
+ * not the message shape: the stored history has the draft fence as plain text in the assistant `content`.
+ * This keeps the real shape covered (tool rows with a fence in `meta.output`, regenerated variants).
+ */
+describe('mapHistory on a recorded Crew slot detail', () => {
+  const recorded = loadFixture<{ slot: string; slotDetailResponse: unknown }>('crew-slot-detail-sample');
+  const { messages } = mapHistory(recorded.slot, recorded.slotDetailResponse, { fallbackTime });
+
+  it('reads the envelope and keeps every row with a known role', () => {
+    expect(messages.map((m) => m.role)).toEqual([
+      'user',
+      'tool',
+      'tool',
+      'assistant',
+      'user',
+      'assistant',
+      'user',
+      'tool',
+      'assistant',
+    ]);
+  });
+
+  it('finds the draft only in the last assistant message', () => {
+    const withDrafts = messages
+      .filter((m) => m.role === 'assistant')
+      .map((m) => parseDraftFences(m.text).map((d) => d.id));
+    expect(withDrafts).toEqual([[], [], ['air_castle_v3']]);
+  });
+
+  it('does not read the example fence in a tool row as text', () => {
+    const tools = messages.filter((m) => m.role === 'tool');
+    expect(tools.every((m) => !m.text.includes('```draft'))).toBe(true);
   });
 });

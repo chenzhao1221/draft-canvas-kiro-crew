@@ -58,6 +58,8 @@ The panel is in English by default and also has Simplified Chinese (zh-CN). A tw
 
 Pressing **Update** in the Apps Library copies the new files but does not remount a Draft Canvas tab that is already open (Crew only auto-reloads app UI in dev mode). Close the Draft Canvas tab and open it again from the chat side-panel **+ menu**, or reload the Crew window. From 0.1.3 the panel entry is versioned (`ui/panel-0.1.3.js`) so a remount cannot keep the previous bundle.
 
+If the update changed the app's permissions, Crew asks you to approve them on the app's page. Until you approve, the panel cannot read any chat; from 0.1.4 it says so instead of showing "No drafts yet".
+
 ## Limits and unverified items
 
 Limits by design:
