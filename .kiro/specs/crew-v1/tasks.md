@@ -70,7 +70,7 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 
 - [x] **T-22 [workbuddy] Core unit tests** — fences (nesting, 4+ backticks, attrs, repeated ids in one reply, user-message fences, fences inside other blocks, unclosed), stream tracker, rebuild idempotence (rebuild == incremental), changelog (AI §11.3–11.5 examples, widening, overlap merge, deletion, empty base, marker conflict, apply(base) == working on random edits), code points (CJK, emoji, AI §12.3 example), review resolution, status derivation, controller with a fake adapter.
 
-- [ ] **T-23 [workbuddy] Conformance fixtures** — `fixtures/conformance/`: transcripts (JSON `Message[]`) with expected versions, changelog validity cases and rewrite messages; a fake-host harness that drives any `HostAdapter` through the AI §19 checklist. Document how outside implementers run it.
+- [x] **T-23 [workbuddy] Conformance fixtures** — `fixtures/conformance/`: transcripts (JSON `Message[]`) with expected versions, changelog validity cases and rewrite messages; a fake-host harness that drives any `HostAdapter` through the AI §19 checklist. Document how outside implementers run it.
 
 ## Phase 2: UI (`packages/ui`)
 
