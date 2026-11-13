@@ -1,0 +1,92 @@
+{
+  "description": "Synthetic Kiro Crew dashboard WebSocket frames. Shapes come from the field-name defaults in docs/hosts/kiro-crew.md (V-3) and docs/ADAPTER_INTERFACE.md section 16, not from a live Gateway. No real chat text, no personal data.",
+  "provenance": "Compiled from docs/hosts/kiro-crew.md V-3/V-4, docs/ADAPTER_INTERFACE.md 16, design.md 7.3. T-47 does not connect to a Gateway.",
+  "frames": [
+    {
+      "name": "chunk-plain",
+      "event": "chat_chunk",
+      "payload": { "slot": "slot-a", "message_id": "m1", "delta": "Once upon" }
+    },
+    {
+      "name": "chunk-wrapped-in-data",
+      "event": "chat_chunk",
+      "payload": { "type": "chat_chunk", "data": { "slot_key": "slot-a", "messageId": "m2", "text": " a time" } }
+    },
+    {
+      "name": "chunk-content-blocks",
+      "event": "chat_chunk",
+      "payload": {
+        "slot": "slot-a",
+        "id": 7,
+        "delta": [
+          { "type": "text", "text": "Hello" },
+          { "type": "tool_use", "id": "call-1", "name": "lookup" },
+          { "type": "text", "text": " world" }
+        ]
+      }
+    },
+    {
+      "name": "chunk-empty-delta",
+      "event": "chat_chunk",
+      "payload": { "slot": "slot-a", "message_id": "m3", "delta": "" }
+    },
+    {
+      "name": "done-with-text",
+      "event": "chat_done",
+      "payload": {
+        "slot": "slot-a",
+        "message_id": "m1",
+        "text": "Once upon a time.",
+        "created_at": "2026-01-01T00:00:02.000Z"
+      }
+    },
+    {
+      "name": "done-without-text",
+      "event": "chat_done",
+      "payload": { "slot": "slot-a", "message_id": "m1" }
+    },
+    {
+      "name": "message-user",
+      "event": "chat_message",
+      "payload": {
+        "slot": "slot-a",
+        "id": "u1",
+        "role": "human",
+        "content": "Please write a draft.",
+        "timestamp": 1767225600
+      }
+    },
+    {
+      "name": "message-assistant-blocks",
+      "event": "chat_message",
+      "payload": {
+        "payload": {
+          "slot": "slot-a",
+          "id": "m4",
+          "author": "agent",
+          "content": [
+            { "type": "text", "text": "Draft follows." },
+            { "type": "image", "source": "attachment-1" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "message-unknown-role",
+      "event": "chat_message",
+      "payload": { "slot": "slot-a", "id": "x1", "role": "narrator", "content": "?" }
+    },
+    {
+      "name": "done-nested-data",
+      "event": "chat_done",
+      "payload": {
+        "data": { "session_id": "slot-b", "id": "m5", "final": "Finished text.", "ts": "2026-01-01T00:00:05.000Z" }
+      }
+    },
+    {
+      "name": "unknown-event",
+      "event": "chat_typing",
+      "payload": { "slot": "slot-a" }
+    }
+  ]
+}

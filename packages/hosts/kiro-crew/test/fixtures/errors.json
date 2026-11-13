@@ -1,0 +1,16 @@
+{
+  "description": "Synthetic Gateway failures for the error mapping in docs/hosts/kiro-crew.md and docs/ADAPTER_INTERFACE.md sections 15-16. Each case becomes an Error with the listed extra properties.",
+  "cases": [
+    { "name": "403-status", "expect": "permission_denied", "error": { "message": "Forbidden", "status": 403 } },
+    { "name": "404-statusCode", "expect": "session_not_found", "error": { "message": "No such chat", "statusCode": 404 } },
+    { "name": "413-nested-status", "expect": "payload_too_large", "error": { "message": "Body too large", "response": { "status": 413 } } },
+    { "name": "429-in-message", "expect": "rate_limited", "error": { "message": "Request failed: HTTP 429" } },
+    { "name": "429-headers-object", "expect": "rate_limited", "retryAfterMs": 3000, "error": { "message": "Slow down", "status": 429, "headers": { "Retry-After": "3" } } },
+    { "name": "429-response-headers", "expect": "rate_limited", "retryAfterMs": 5000, "error": { "message": "Slow down", "status": 429, "response": { "headers": { "retry-after": "5" } } } },
+    { "name": "429-retryAfter-seconds", "expect": "rate_limited", "retryAfterMs": 2000, "error": { "message": "Slow down", "status": 429, "retryAfter": 2 } },
+    { "name": "429-retryAfterMs", "expect": "rate_limited", "retryAfterMs": 1500, "error": { "message": "Slow down", "status": 429, "retryAfterMs": 1500 } },
+    { "name": "500-is-host-error", "expect": "host_error", "error": { "message": "HTTP 500" } },
+    { "name": "plain-error", "expect": "host_error", "error": { "message": "boom" } },
+    { "name": "unusable-status", "expect": "host_error", "error": { "message": "weird", "status": 7 } }
+  ]
+}

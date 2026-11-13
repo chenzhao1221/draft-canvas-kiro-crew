@@ -1,0 +1,77 @@
+{
+  "description": "Synthetic Gateway JSON for GET /api/chat/slots and GET /api/chat/slots/{slot}. Shapes follow the wrapper/field-name defaults in docs/hosts/kiro-crew.md (V-1, V-4) and docs/ADAPTER_INTERFACE.md section 16. Not recorded from a live Crew.",
+  "slot": "slot-a",
+  "responses": {
+    "mixed-history": [
+      {
+        "id": "u1",
+        "role": "user",
+        "text": "Write a draft about a lighthouse.",
+        "created_at": "2026-01-01T00:00:00.000Z"
+      },
+      {
+        "role": "assistant",
+        "content": "First answer.",
+        "ts": "2026-01-01T00:00:01.000Z"
+      },
+      {
+        "id": "a3",
+        "role": "agent",
+        "text": "Still writing",
+        "streaming": true
+      },
+      {
+        "id": "x4",
+        "role": "narrator",
+        "text": "This entry has no usable role."
+      },
+      {
+        "id": "a5",
+        "role": "assistant",
+        "content": [
+          { "type": "text", "text": "Final answer." },
+          { "type": "tool_use", "id": "call-1", "name": "lookup" }
+        ]
+      }
+    ],
+    "wrapped-messages": {
+      "slot": "slot-a",
+      "messages": [
+        { "id": "u1", "role": "user", "text": "Hello", "created_at": "2026-01-01T00:00:00.000Z" },
+        { "id": "a1", "role": "assistant", "text": "Hi", "created_at": "2026-01-01T00:00:01.000Z" }
+      ]
+    },
+    "wrapped-history": {
+      "history": [
+        { "id": "u1", "role": "user", "text": "Hello", "created_at": "2026-01-01T00:00:00.000Z" },
+        { "id": "a1", "role": "assistant", "text": "Hi", "created_at": "2026-01-01T00:00:01.000Z" }
+      ],
+      "current": "slot-a"
+    },
+    "empty": { "messages": [] }
+  },
+  "slots": {
+    "bare-list": ["slot-a", "slot-b"],
+    "objects": {
+      "slots": [
+        { "slot_key": "slot-a", "title": "Lighthouse chat", "current": true },
+        { "slotKey": "slot-b", "label": "Other chat" }
+      ]
+    },
+    "recency": {
+      "sessions": [
+        { "id": "slot-a", "title": "Older chat", "updated_at": "2026-01-01T00:00:00.000Z" },
+        { "id": "slot-b", "title": "Newer chat", "last_message_at": "2026-01-02T00:00:00.000Z" }
+      ]
+    },
+    "keyed-by-slot": {
+      "slot-a": { "title": "Lighthouse chat" },
+      "slot-b": { "title": "Other chat" }
+    },
+    "duplicates": ["slot-a", "slot-a", "", { "title": "no id" }],
+    "ambiguous": [
+      { "id": "slot-a", "title": "One" },
+      { "id": "slot-b", "title": "Two" }
+    ]
+  }
+}
