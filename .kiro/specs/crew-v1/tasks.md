@@ -90,7 +90,7 @@ References: requirements `REQ-n.m`, design `D§n`, adapter contract `AI §n`.
 
 - [x] **T-37 [kiro] Visibility gating** — `active === false`: no previews rendered, no animation, no timers except storage flush; `undefined` = visible; catch-up via controller. Refs: REQ-16.1–16.3.
 
-- [ ] **T-38 [workbuddy] UI tests** — headless (jsdom) component tests with a fake adapter: staging button states, review resolution, rewrite gating, visibility gating.
+- [x] **T-38 [workbuddy] UI tests** — headless (jsdom) component tests with a fake adapter: staging button states, review resolution, rewrite gating, visibility gating.
 
 ## Phase 3: Kiro Crew adapter and App (`packages/hosts/kiro-crew`)
 
