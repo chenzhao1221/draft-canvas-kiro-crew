@@ -64,13 +64,15 @@ What follows from it:
 
 ## Language
 
-The panel is English by default and has a Simplified Chinese (zh-CN) table. Selection order:
+The panel is English by default and has a Simplified Chinese (zh-CN) table. A two-button toggle (English / 中文) sits at the top of the panel. Selection order, first match wins:
 
-1. A language reported by the host. Crew 0.12.2 reports none: `useAppInfo()` returns `active`, `name`, `version` and `hostVersion`, and `useTheme()` returns `mode`, `accent` and `colorTheme`. Nothing was invented here; `crewLocale(preferred)` in `src/locale.ts` takes one if a later SDK exposes it.
-2. `navigator.languages`, then `navigator.language`. The first English or Chinese tag decides.
-3. English.
+1. The language the user picked with the toggle, stored in the panel tab's `localStorage` under `draft-canvas:v1:locale` (`en` or `zh-CN`). It stays until the user changes it.
+2. A language reported by the Crew SDK. Crew 0.12.2 reports none: the typings in `src/types/kirocrew-app-sdk.d.ts` give `useAppInfo()` only `active`, `name`, `version` and `hostVersion`, and `useTheme()` only `mode` and `variables`. Nothing was invented here; `DraftCanvasPanel` takes one as its `locale` prop if a later SDK exposes it.
+3. Any tag in `navigator.languages`, then `navigator.language`, that starts with `zh` (including `zh-TW`, `zh-HK` and `zh-Hant`) selects Chinese, even when `navigator.language` is `en`.
+4. `document.documentElement.lang`, when it starts with `zh`.
+5. English.
 
-`zh`, `zh-CN`, `zh-SG`, `zh-Hans` (any region) select Chinese. `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` select **English**, because there is no Traditional Chinese table. Messages that come from `@draft-canvas/core` in English (for example "There are no changes to add.") are translated in the panel when they are known strings. Text that comes from the host or the browser, such as an HTTP error, is shown as received. The `app.json` strings (tab title, menu description) and the skill file stay English; Crew has no per-language manifest fields in the sources used here.
+Every `zh` tag uses the Simplified Chinese table, because there is no Traditional Chinese table. Messages that come from `@draft-canvas/core` in English (for example "There are no changes to add.") are translated in the panel when they are known strings. Text that comes from the host or the browser, such as an HTTP error, is shown as received. The `app.json` strings (tab title, menu description) and the skill file stay English; Crew has no per-language manifest fields in the sources used here.
 
 ## Other facts used (all from the r0 notes)
 

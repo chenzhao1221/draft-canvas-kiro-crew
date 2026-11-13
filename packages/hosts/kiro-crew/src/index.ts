@@ -17,4 +17,5 @@ export { mapHistory, mapSlotInfos, mapSlots, pickAutoSlot } from './history';
 export type { SlotInfo } from './history';
 export { LocalStorageWorkingCopies, sessionKeyPrefix, workingCopyKey } from './storage';
 export type { KeyValueStorage } from './storage';
-export { OPEN_HINT, crewLocale, openHintFor } from './locale';
+export { LOCALE_STORAGE_KEY, OPEN_HINT, OPEN_HINTS, openHintFor, readStoredLocale, writeStoredLocale } from './locale';
+export type { LocaleStorage } from './locale';

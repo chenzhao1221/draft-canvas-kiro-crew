@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type CSSProperties, type ReactElement }
 import type { DraftSessionController, DraftState, HostAdapter, SelectionRange, SessionSnapshot } from '@draft-canvas/core';
 import { NoticeList, StatusBanners } from './Banners';
 import { DraftEditor } from './DraftEditor';
-import { I18nContext, createI18n, resolveLocale, useI18n, type MessageKey } from './i18n';
+import { I18nContext, createI18n, parseLocale, resolveLocale, useI18n, type Locale, type MessageKey } from './i18n';
 import { MergeCompare } from './MergeCompare';
 import { ReviewView } from './ReviewView';
 import { RewritePopover } from './RewritePopover';
@@ -15,19 +15,25 @@ export interface DraftCanvasPanelProps {
   adapter: HostAdapter;
   /** false while the panel is hidden; undefined counts as visible. */
   active?: boolean;
-  /** Text for the "how to open this panel" hint on hosts without `canAutoOpenPanel`. */
-  openHint?: string;
+  /**
+   * Text for the "how to open this panel" hint on hosts without `canAutoOpenPanel`. Pass a map to give one
+   * text per language; the panel shows the one for the language in use.
+   */
+  openHint?: string | Partial<Record<Locale, string>>;
   /**
    * Optional CSS custom properties applied to the panel root, for example `{ '--dc-accent': '#7c3aed' }`.
    * See `styles.ts` for the names. The UI package does not read any host theme API.
    */
   cssVariables?: Record<string, string>;
   /**
-   * Language of the panel as a BCP 47 tag, for example `zh-CN`. When absent, or when it is neither English
-   * nor Chinese, the panel uses `navigator.languages` / `navigator.language`, then English.
-   * See `resolveLocale` in `i18n.ts`.
+   * Language the host reports, as a BCP 47 tag, for example `zh-CN`. It ranks below the user's own choice
+   * (`storedLocale` and the header toggle) and above the browser language. See `resolveLocale` in `i18n.ts`.
    */
   locale?: string;
+  /** The language the user chose earlier with the header toggle; read once, when the panel mounts. */
+  storedLocale?: string | null;
+  /** Called when the user picks a language with the header toggle, so the host can persist it. */
+  onLocaleChange?: (locale: Locale) => void;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -68,6 +74,33 @@ function sameRange(a: SelectionRange | null, b: SelectionRange | null): boolean 
 
 function draftLabel(draft: DraftState): string {
   return draft.title !== undefined && draft.title !== '' ? draft.title : draft.draftId;
+}
+
+/** Language names are written in their own language so they stay readable in either table. */
+const LANGUAGE_CHOICES: ReadonlyArray<{ locale: Locale; label: string; lang: string }> = [
+  { locale: 'en', label: 'English', lang: 'en' },
+  { locale: 'zh-CN', label: '中文', lang: 'zh-CN' },
+];
+
+/** Two-button language switch at the top of the panel. */
+function LanguageToggle({ current, onChoose }: { current: Locale; onChoose: (locale: Locale) => void }): ReactElement {
+  const { t } = useI18n();
+  return (
+    <div style={{ ...styles.row, justifyContent: 'flex-end' }} role="group" aria-label={t('lang.label')} data-testid="language-toggle">
+      {LANGUAGE_CHOICES.map((choice) => (
+        <button
+          key={choice.locale}
+          type="button"
+          lang={choice.lang}
+          style={{ ...styles.chip, ...(current === choice.locale ? styles.chipSelected : {}) }}
+          aria-pressed={current === choice.locale}
+          onClick={() => onChoose(choice.locale)}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function EmptyState({ openHint, phase }: { openHint: string | undefined; phase: SessionSnapshot['phase'] }): ReactElement {
@@ -337,14 +370,37 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
  * panel starts no timers or animations, and the controller catches up once when it becomes visible.
  * `active === undefined` counts as visible.
  *
- * Language: English by default; Simplified Chinese when `locale` or the browser language says so.
+ * Language (see `resolveLocale`): the user's toggle choice, then `locale`, then a Chinese browser or
+ * document language, then English. The header toggle switches between English and Chinese.
  */
-export function DraftCanvasPanel({ adapter, active, openHint, cssVariables, locale }: DraftCanvasPanelProps): ReactElement {
+export function DraftCanvasPanel({
+  adapter,
+  active,
+  openHint: openHintProp,
+  cssVariables,
+  locale,
+  storedLocale,
+  onLocaleChange,
+}: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, DraftView>>({});
   const [selection, setSelection] = useState<SelectionRange | null>(null);
-  const i18n = useMemo(() => createI18n(resolveLocale(locale !== undefined ? { preferred: locale } : {})), [locale]);
+  // The user's explicit choice; it wins until they change it.
+  const [chosen, setChosen] = useState<Locale | null>(() => parseLocale(storedLocale));
+  const i18n = useMemo(
+    () => createI18n(resolveLocale({ stored: chosen, ...(locale !== undefined ? { preferred: locale } : {}) })),
+    [chosen, locale],
+  );
+  const openHint = typeof openHintProp === 'object' ? openHintProp[i18n.locale] : openHintProp;
+  const chooseLocale = useCallback(
+    (next: Locale) => {
+      setChosen(next);
+      onLocaleChange?.(next);
+    },
+    [onLocaleChange],
+  );
+  const languageToggle = <LanguageToggle current={i18n.locale} onChoose={chooseLocale} />;
 
   const rootStyle = useMemo<CSSProperties>(
     () => ({
@@ -365,6 +421,7 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables, loca
     return (
       <I18nContext.Provider value={i18n}>
         <div style={rootStyle} data-testid="draft-canvas-panel" lang={i18n.locale}>
+          {languageToggle}
           <div style={styles.muted}>{t('panel.starting')}</div>
         </div>
       </I18nContext.Provider>
@@ -418,6 +475,7 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables, loca
         lang={i18n.locale}
         aria-hidden={active === false ? true : undefined}
       >
+        {languageToggle}
         <StatusBanners snapshot={snapshot} controller={controller} />
 
         {sessionPicker !== null || drafts.length > 1 ? (

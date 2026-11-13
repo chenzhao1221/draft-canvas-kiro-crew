@@ -4,10 +4,15 @@ import { createContext, useContext } from 'react';
  * Tiny i18n for the panel: English (default and fallback) and Simplified Chinese. No library.
  *
  * - `en` is the source table. `zh-CN` must define every key (the compiler checks this).
- * - Language choice (`resolveLocale`): an explicit value from the host first, then the browser's
- *   `navigator.languages` / `navigator.language`, then English. The UI never reads a host API.
- * - zh, zh-CN, zh-SG and zh-Hans (with any region) select Chinese. zh-TW, zh-HK, zh-MO and zh-Hant
- *   select English, because there is no Traditional Chinese table.
+ * - Language choice (`resolveLocale`), first match wins:
+ *   1. the user's explicit choice (`stored`, set with the header toggle),
+ *   2. a language the host reports (`preferred`),
+ *   3. any tag of `navigator.languages`, then `navigator.language`, that is Chinese,
+ *   4. `document.documentElement.lang`, when it is Chinese,
+ *   5. English.
+ *   The UI never reads a host API.
+ * - Any `zh` tag selects Chinese, including zh-TW, zh-HK and zh-Hant. There is only a Simplified Chinese
+ *   table, so those users get zh-CN rather than English.
  * - Messages produced by `@draft-canvas/core` (stage and rewrite results, notices, changelog errors)
  *   are English strings. `I18n.msg` translates the ones this package knows by matching them against the
  *   `core.*` templates below and leaves every other string (text supplied by the host, such as an HTTP
@@ -33,6 +38,7 @@ const en = {
   'action.retry': 'Retry',
   'action.reload': 'Reload',
   'action.dismiss': 'Dismiss',
+  'lang.label': 'Language',
 
   // Staging bar
   'stage.add': 'Add changes to my message',
@@ -184,6 +190,7 @@ const zhCN: Record<MessageKey, string> = {
   'action.retry': '重试',
   'action.reload': '重新加载',
   'action.dismiss': '关闭',
+  'lang.label': '语言',
 
   'stage.add': '把修改加入我的消息',
   'stage.update': '更新我消息中的修改',
@@ -322,25 +329,19 @@ function format(template: string, params: MessageParams | undefined): string {
 /**
  * Maps one BCP 47 tag to a locale this package has a table for.
  * `null` means the tag says nothing about the choice (another language, or empty).
- * Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`) returns `'en'`: there is no table for it.
+ * Every `zh` tag, Traditional Chinese included (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`), returns `'zh-CN'`:
+ * the only Chinese table is Simplified.
  */
 export function localeFromTag(tag: string): Locale | null {
-  const parts = tag.trim().toLowerCase().replace(/_/g, '-').split('-');
-  const primary = parts[0] ?? '';
+  const primary = (tag.trim().toLowerCase().replace(/_/g, '-').split('-')[0] ?? '');
   if (primary === 'en') return 'en';
-  if (primary !== 'zh') return null;
-  // Stop at an extension or private-use singleton (`zh-u-ca-chinese`, `zh-x-foo`).
-  const subtags: string[] = [];
-  for (const part of parts.slice(1)) {
-    if (part.length === 1) break;
-    subtags.push(part);
-  }
-  const script = subtags.find((s) => /^[a-z]{4}$/.test(s));
-  if (script === 'hant') return 'en';
-  if (script === 'hans') return 'zh-CN';
-  const region = subtags.find((s) => /^[a-z]{2}$/.test(s));
-  if (region === 'tw' || region === 'hk' || region === 'mo') return 'en';
-  return 'zh-CN';
+  if (primary === 'zh') return 'zh-CN';
+  return null;
+}
+
+/** Reads a stored or typed locale value; anything but the two known locales is `null`. */
+export function parseLocale(value: unknown): Locale | null {
+  return value === 'en' || value === 'zh-CN' ? value : null;
 }
 
 export interface NavigatorLanguages {
@@ -349,14 +350,17 @@ export interface NavigatorLanguages {
 }
 
 export interface ResolveLocaleOptions {
+  /** The user's explicit choice from the header toggle. It wins over everything else. */
+  stored?: Locale | null;
   /**
-   * Language the host reports, as one tag or an ordered list. It wins over the browser language. The Kiro
-   * Crew 0.12.2 SDK exposes none (`useAppInfo()` and `useTheme()` carry no language), so the Crew entry
-   * does not pass one.
+   * Language the host reports, as one tag or an ordered list. The Kiro Crew 0.12.2 SDK exposes none
+   * (`useAppInfo()` and `useTheme()` carry no language), so the Crew entry does not pass one.
    */
   preferred?: string | readonly string[] | null;
   /** Defaults to the global `navigator`; injectable for tests. */
   navigator?: NavigatorLanguages | null;
+  /** Defaults to `document.documentElement.lang`; injectable for tests. */
+  documentLang?: string | null;
 }
 
 function firstDecided(tags: readonly string[]): Locale | null {
@@ -367,16 +371,32 @@ function firstDecided(tags: readonly string[]): Locale | null {
   return null;
 }
 
+function hasChinese(tags: readonly string[]): boolean {
+  return tags.some((tag) => localeFromTag(tag) === 'zh-CN');
+}
+
+function readDocumentLang(): string | null {
+  if (typeof document === 'undefined') return null;
+  const lang = document.documentElement?.lang;
+  return typeof lang === 'string' && lang !== '' ? lang : null;
+}
+
 /**
- * Picks the panel language: host preference, then `navigator.languages` / `navigator.language`, then English.
- * Within a list, the first tag that is English or Chinese decides, so `['zh-TW', 'zh-CN']` gives English.
+ * Picks the panel language. First match wins:
+ * 1. `stored` (the user's toggle), 2. `preferred` (host language; the first English or Chinese tag decides),
+ * 3. Chinese anywhere in `navigator.languages`, then `navigator.language`,
+ * 4. a Chinese `document.documentElement.lang`, 5. English.
+ * Steps 3 and 4 only ever switch to Chinese: a browser list of `['en', 'zh-TW']` gives Chinese.
  */
 export function resolveLocale(options: ResolveLocaleOptions = {}): Locale {
+  if (options.stored !== undefined && options.stored !== null) return options.stored;
+
   const preferred = options.preferred;
   if (preferred !== undefined && preferred !== null) {
     const decided = firstDecided(typeof preferred === 'string' ? [preferred] : preferred);
     if (decided !== null) return decided;
   }
+
   const nav: NavigatorLanguages | null =
     options.navigator !== undefined
       ? options.navigator
@@ -385,12 +405,14 @@ export function resolveLocale(options: ResolveLocaleOptions = {}): Locale {
         : null;
   if (nav !== null) {
     const list = [...(nav.languages ?? []), ...(nav.language !== undefined ? [nav.language] : [])];
-    const decided = firstDecided(list);
-    if (decided !== null) return decided;
+    if (hasChinese(list)) return 'zh-CN';
   }
+
+  const docLang = options.documentLang !== undefined ? options.documentLang : readDocumentLang();
+  if (docLang !== null && hasChinese([docLang])) return 'zh-CN';
+
   return DEFAULT_LOCALE;
 }
-
 // ------------------------------------------------------------------------ core message matching
 
 interface CoreMatcher {

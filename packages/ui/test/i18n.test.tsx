@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DraftSessionController } from '@draft-canvas/core';
-import { DraftCanvasPanel, LABEL_ADD, createI18n, localeFromTag, resolveLocale, stageButtonState } from '../src/index';
+import { DraftCanvasPanel, LABEL_ADD, createI18n, localeFromTag, parseLocale, resolveLocale, stageButtonState } from '../src/index';
 import { I18nContext, messageTable, type MessageKey } from '../src/i18n';
 import { ReviewView } from '../src/ReviewView';
 import { RewritePopover } from '../src/RewritePopover';
@@ -21,13 +21,13 @@ describe('localeFromTag', () => {
     },
   );
 
-  it.each(['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW', 'zh-Hant-HK'])('falls back to English for %s', (tag) => {
-    expect(localeFromTag(tag)).toBe('en');
+  it.each(['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW', 'zh-Hant-HK'])('uses the Chinese table for %s', (tag) => {
+    expect(localeFromTag(tag)).toBe('zh-CN');
   });
 
   it('ignores extension subtags', () => {
     expect(localeFromTag('zh-u-ca-chinese')).toBe('zh-CN');
-    expect(localeFromTag('zh-TW-u-ca-chinese')).toBe('en');
+    expect(localeFromTag('zh-TW-u-ca-chinese')).toBe('zh-CN');
   });
 
   it('knows English and has no opinion on other languages', () => {
@@ -38,47 +38,84 @@ describe('localeFromTag', () => {
 });
 
 describe('resolveLocale', () => {
+  const noDoc = { documentLang: null };
+
   it('defaults to English without any language information', () => {
-    expect(resolveLocale({ navigator: null })).toBe('en');
-    expect(resolveLocale({ navigator: {} })).toBe('en');
-    expect(resolveLocale({ navigator: { language: 'fr-FR', languages: ['fr-FR', 'de'] } })).toBe('en');
+    expect(resolveLocale({ navigator: null, ...noDoc })).toBe('en');
+    expect(resolveLocale({ navigator: {}, ...noDoc })).toBe('en');
+    expect(resolveLocale({ navigator: { language: 'fr-FR', languages: ['fr-FR', 'de'] }, ...noDoc })).toBe('en');
   });
 
   it('uses navigator.languages, then navigator.language', () => {
-    expect(resolveLocale({ navigator: { language: 'en-US', languages: ['zh-CN', 'en-US'] } })).toBe('zh-CN');
-    expect(resolveLocale({ navigator: { language: 'zh-CN' } })).toBe('zh-CN');
-    expect(resolveLocale({ navigator: { language: 'zh-Hans-CN', languages: [] } })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'en-US', languages: ['zh-CN', 'en-US'] }, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'zh-CN' }, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'zh-Hans-CN', languages: [] }, ...noDoc })).toBe('zh-CN');
   });
 
-  it('lets the first English or Chinese tag decide', () => {
-    expect(resolveLocale({ navigator: { languages: ['fr', 'zh-CN'] } })).toBe('zh-CN');
-    expect(resolveLocale({ navigator: { languages: ['zh-TW', 'zh-CN'] } })).toBe('en');
-    expect(resolveLocale({ navigator: { languages: ['en-GB', 'zh-CN'] } })).toBe('en');
+  it('picks Chinese when any navigator.languages tag is zh*, even if navigator.language is en', () => {
+    expect(resolveLocale({ navigator: { language: 'en', languages: ['en', 'zh-CN'] }, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'en-US', languages: ['en-US', 'en', 'zh-TW'] }, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'en', languages: ['en-GB', 'fr', 'zh-Hant'] }, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'en', languages: ['en', 'zh-HK'] }, ...noDoc })).toBe('zh-CN');
   });
 
-  it('does not switch to Chinese for Traditional Chinese', () => {
-    expect(resolveLocale({ navigator: { language: 'zh-TW', languages: ['zh-TW'] } })).toBe('en');
-    expect(resolveLocale({ navigator: { language: 'zh-Hant' } })).toBe('en');
+  it('treats Traditional Chinese as Chinese', () => {
+    expect(resolveLocale({ navigator: { language: 'zh-TW', languages: ['zh-TW'] }, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'zh-Hant' }, ...noDoc })).toBe('zh-CN');
   });
 
   it('prefers an explicit host language over the browser', () => {
     const browser = { language: 'en-US', languages: ['en-US'] };
-    expect(resolveLocale({ preferred: 'zh-CN', navigator: browser })).toBe('zh-CN');
-    expect(resolveLocale({ preferred: ['zh-Hans'], navigator: browser })).toBe('zh-CN');
-    expect(resolveLocale({ preferred: 'en', navigator: { language: 'zh-CN' } })).toBe('en');
+    expect(resolveLocale({ preferred: 'zh-CN', navigator: browser, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ preferred: ['zh-Hans'], navigator: browser, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ preferred: 'en', navigator: { language: 'zh-CN' }, ...noDoc })).toBe('en');
   });
 
   it('falls through to the browser when the host language is unsupported or empty', () => {
     const browser = { language: 'zh-CN', languages: ['zh-CN'] };
-    expect(resolveLocale({ preferred: 'fr', navigator: browser })).toBe('zh-CN');
-    expect(resolveLocale({ preferred: null, navigator: browser })).toBe('zh-CN');
-    expect(resolveLocale({ preferred: [], navigator: browser })).toBe('zh-CN');
+    expect(resolveLocale({ preferred: 'fr', navigator: browser, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ preferred: null, navigator: browser, ...noDoc })).toBe('zh-CN');
+    expect(resolveLocale({ preferred: [], navigator: browser, ...noDoc })).toBe('zh-CN');
   });
 
-  it('reads the global navigator when none is injected', () => {
-    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
-    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['zh-CN']);
+  it('lets the stored choice win over the host language, the browser and the document', () => {
+    const zhBrowser = { language: 'zh-CN', languages: ['zh-CN'] };
+    expect(resolveLocale({ stored: 'en', preferred: 'zh-CN', navigator: zhBrowser, documentLang: 'zh-CN' })).toBe('en');
+    expect(resolveLocale({ stored: 'zh-CN', preferred: 'en', navigator: { language: 'en' }, documentLang: 'en' })).toBe('zh-CN');
+    expect(resolveLocale({ stored: null, navigator: zhBrowser, ...noDoc })).toBe('zh-CN');
+  });
+
+  it('falls back to a Chinese document language when the browser says nothing about Chinese', () => {
+    expect(resolveLocale({ navigator: { language: 'en', languages: ['en'] }, documentLang: 'zh-CN' })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'en', languages: ['en'] }, documentLang: 'zh-Hant-TW' })).toBe('zh-CN');
+    expect(resolveLocale({ navigator: { language: 'en', languages: ['en'] }, documentLang: 'en-US' })).toBe('en');
+    expect(resolveLocale({ navigator: { language: 'en' }, documentLang: '' })).toBe('en');
+  });
+
+  it('reads the global navigator and document when none are injected', () => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('en');
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['en', 'zh-CN']);
     expect(resolveLocale()).toBe('zh-CN');
+
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['en']);
+    expect(resolveLocale()).toBe('en');
+    document.documentElement.lang = 'zh-CN';
+    try {
+      expect(resolveLocale()).toBe('zh-CN');
+    } finally {
+      document.documentElement.removeAttribute('lang');
+    }
+  });
+});
+
+describe('parseLocale', () => {
+  it('accepts only the two known locales', () => {
+    expect(parseLocale('en')).toBe('en');
+    expect(parseLocale('zh-CN')).toBe('zh-CN');
+    expect(parseLocale('zh')).toBeNull();
+    expect(parseLocale('')).toBeNull();
+    expect(parseLocale(null)).toBeNull();
+    expect(parseLocale(42)).toBeNull();
   });
 });
 
@@ -195,13 +232,21 @@ describe('panel in Chinese', () => {
     expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿');
   });
 
-  it('stays English for Traditional Chinese browsers and by default', async () => {
+  it('uses Chinese for Traditional Chinese browsers', async () => {
     vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-TW');
     vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['zh-TW']);
     render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
     await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
-    expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
-    expect(screen.getByTestId('draft-canvas-panel').getAttribute('lang')).toBe('en');
+    expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿');
+    expect(screen.getByTestId('draft-canvas-panel').getAttribute('lang')).toBe('zh-CN');
+  });
+
+  it('uses Chinese when navigator.languages has a zh tag but navigator.language is en', async () => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('en');
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['en', 'zh-CN']);
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
+    await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+    expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿');
   });
 
   it('is English by default in jsdom', async () => {
@@ -264,5 +309,77 @@ describe('components in Chinese', () => {
     expect(screen.getByText('没有差异。')).toBeDefined();
     expect(screen.getByRole('button', { name: '全部接受' })).toBeDefined();
     expect(screen.getByRole('button', { name: '完成' })).toBeDefined();
+  });
+});
+
+describe('language toggle', () => {
+  function mockBrowser(language: string, languages: string[]): void {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue(language);
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(languages);
+  }
+
+  it('shows English and Chinese choices and marks the one in use', async () => {
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
+    await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+    const toggle = screen.getByTestId('language-toggle');
+    expect(toggle.getAttribute('aria-label')).toBe('Language');
+    expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '中文' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('switches to Chinese and back, and reports each choice', async () => {
+    const onLocaleChange = vi.fn();
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} onLocaleChange={onLocaleChange} />);
+    await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: '中文' }));
+    expect(onLocaleChange).toHaveBeenLastCalledWith('zh-CN');
+    expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿');
+    expect(screen.getByTestId('draft-canvas-panel').getAttribute('lang')).toBe('zh-CN');
+    expect(screen.getByRole('button', { name: '中文' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('language-toggle').getAttribute('aria-label')).toBe('语言');
+
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(onLocaleChange).toHaveBeenLastCalledWith('en');
+    expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
+    expect(screen.getByTestId('draft-canvas-panel').getAttribute('lang')).toBe('en');
+    expect(onLocaleChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets English be chosen on a Chinese browser', async () => {
+    mockBrowser('zh-CN', ['zh-CN', 'en']);
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
+    await waitFor(() => expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿'));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
+  });
+
+  it('uses the persisted choice over the browser and the host language', async () => {
+    mockBrowser('zh-CN', ['zh-CN']);
+    const { unmount } = render(<DraftCanvasPanel adapter={new UiFakeHost()} locale="zh-CN" storedLocale="en" />);
+    await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+    expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
+    expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
+    unmount();
+
+    mockBrowser('en', ['en']);
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} locale="en" storedLocale="zh-CN" />);
+    await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+    expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿');
+  });
+
+  it('ignores a stored value that is not a known language', async () => {
+    mockBrowser('zh-CN', ['zh-CN']);
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} storedLocale="fr" />);
+    await waitFor(() => expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿'));
+  });
+
+  it('shows the open hint for the language in use', async () => {
+    render(
+      <DraftCanvasPanel adapter={new UiFakeHost()} openHint={{ en: 'Open it from the + menu.', 'zh-CN': '请从 + 菜单打开。' }} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('empty-state').textContent).toContain('Open it from the + menu.'));
+    fireEvent.click(screen.getByRole('button', { name: '中文' }));
+    expect(screen.getByTestId('empty-state').textContent).toContain('请从 + 菜单打开。');
   });
 });

@@ -1,7 +1,7 @@
 {
   "name": "draft-canvas",
   "displayName": "Draft Canvas",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Edit assistant drafts in a side panel; send your edits with your next message.",
   "license": "Apache-2.0",
   "minKiroCrewVersion": "0.12.2",

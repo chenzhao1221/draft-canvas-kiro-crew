@@ -3,7 +3,7 @@ import { useAppApi, useAppEvents, useAppInfo, useChatLauncher, useTheme } from '
 import { DraftCanvasPanel } from '@draft-canvas/ui';
 import { KiroCrewAdapter } from './adapter';
 import type { CrewBindings } from './bindings';
-import { OPEN_HINT, crewLocale, openHintFor } from './locale';
+import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './locale';
 
 export { OPEN_HINT };
 
@@ -45,8 +45,8 @@ export default function DraftCanvasTab(): ReactElement {
     return new KiroCrewAdapter({ bindings });
   }, []);
 
-  // English by default; Simplified Chinese when the browser language is Chinese (the SDK exposes no language).
-  const locale = useMemo(() => crewLocale(), []);
+  // Language: the user's stored toggle choice is read once; the panel resolves the rest (see locale.ts).
+  const storedLocale = useMemo(() => readStoredLocale(), []);
 
   // The three frames the adapter turns into HostEvents. The hooks unsubscribe on cleanup.
   useAppEvents('chat_chunk', (payload) => adapter.handleFrame('chat_chunk', payload));
@@ -59,8 +59,9 @@ export default function DraftCanvasTab(): ReactElement {
     <DraftCanvasPanel
       adapter={adapter}
       active={info.active}
-      openHint={openHintFor(locale)}
-      locale={locale}
+      openHint={OPEN_HINTS}
+      storedLocale={storedLocale}
+      onLocaleChange={writeStoredLocale}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );
