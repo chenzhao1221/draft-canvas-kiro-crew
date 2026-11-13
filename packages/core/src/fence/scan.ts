@@ -21,6 +21,32 @@ export interface ScannedFence {
 
 const OPEN_LINE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 const KIND_INFO = /^(draft-changelog|draft-rewrite|draft)(?:[ \t]+(.*?))?[ \t]*$/;
+/** A list marker at indent 0-3: bullet or ordered, followed by spaces or end of line. */
+const LIST_MARKER = /^( {0,3})([-+*]|\d{1,9}[.)])( *)(.*)$/;
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?: *\1){2,} *$/;
+
+/**
+ * Content indent of a list item that starts on `line`, or null if the line does
+ * not start one. Follows CommonMark: 1-4 spaces after the marker set the content
+ * column; 5 or more, or nothing after the marker, mean marker width + 1.
+ */
+function listContentIndent(line: string): number | null {
+  if (THEMATIC_BREAK.test(line)) return null;
+  const m = LIST_MARKER.exec(line);
+  if (m === null) return null;
+  const spaces = (m[3] as string).length;
+  const rest = m[4] as string;
+  // A marker must be followed by a space or end the line.
+  if (spaces === 0 && rest !== '') return null;
+  const base = (m[1] as string).length + (m[2] as string).length;
+  return spaces >= 1 && spaces <= 4 && rest !== '' ? base + spaces : base + 1;
+}
+
+function leadingSpaces(line: string): number {
+  let i = 0;
+  while (line[i] === ' ') i += 1;
+  return i;
+}
 
 interface OpenFence {
   char: '`' | '~';
@@ -79,10 +105,19 @@ export function scanFences(text: string): ScannedFence[] {
   const found: ScannedFence[] = [];
   let open: OpenFence | null = null;
   let bodyLines: string[] = [];
+  /** Content indent of the list item the scanner is currently inside, or null. */
+  let listIndent: number | null = null;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] as string;
     if (open === null) {
+      // Lightweight list-item context (blank lines never end an item).
+      let insideItem = false;
+      if (line.trim() !== '') {
+        if (listIndent !== null && leadingSpaces(line) < listIndent) listIndent = null;
+        if (listIndent === null) listIndent = listContentIndent(line);
+        else insideItem = true;
+      }
       const m = OPEN_LINE.exec(line);
       if (m === null) continue;
       const ticks = m[2] as string;
@@ -91,13 +126,14 @@ export function scanFences(text: string): ScannedFence[] {
       if (char === '`' && rest.includes('`')) continue; // not a fence opener (CommonMark)
       let kind: FenceKind | null = null;
       let attrText = '';
-      if (char === '`') {
+      if (char === '`' && !insideItem) {
         const k = KIND_INFO.exec(rest);
         if (k !== null) {
           kind = k[1] as FenceKind;
           attrText = k[2] ?? '';
         }
       }
+      // A fence inside a list item is still tracked (its body is content) but never reported.
       open = { char, length: ticks.length, indent: (m[1] as string).length, startLine: i, kind, attrText };
       bodyLines = [];
       continue;

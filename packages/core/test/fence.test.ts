@@ -90,7 +90,7 @@ describe('REQ-1.3 top-level fences only', () => {
   // parser, so a fence indented 0-3 spaces as list-item content is treated as a
   // top-level fence. requirements.md REQ-1.3 and ADAPTER_INTERFACE 10.1 rule 1
   // say fences inside list items are not recognized.
-  it.skip('REQ-1.3 ignores a draft opener inside a list item [known gap: REQ-1.3]', () => {
+  it('REQ-1.3 ignores a draft opener inside a list item [known gap: REQ-1.3]', () => {
     const text = ['- Here is the draft:', '', '  ```draft id="list-item"', '  Inside a list item.', '  ```'].join('\n');
     expect(parseDraftFences(text)).toEqual([]);
   });

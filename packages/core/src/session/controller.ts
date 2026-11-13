@@ -466,17 +466,19 @@ export class DraftSessionController {
       return { status: 'too_large', message };
     }
 
+    // Declared outside the try so the catch can undo a pending entry for a send that failed.
+    let ownPending: PendingRewrite | undefined;
+    let previousPending: PendingRewrite | undefined;
     try {
       if (mode === 'send') {
+        // Record the pending rewrite BEFORE the send. A host may echo the user message
+        // in a microtask queued by `sendNow`; that echo must find this entry and upgrade
+        // it to `confirmed: true` (detectRewrite), and nothing may overwrite it afterwards.
+        previousPending = this.pendingRewrites.get(input.draftId);
+        ownPending = { rev: built.request.rev, sentAt: this.nowIso(), confirmed: false };
+        this.pendingRewrites.set(input.draftId, ownPending);
         await this.withRetry(() => this.adapter.sendNow(session.sessionId, text));
-        if (this.session?.sessionId === session.sessionId) {
-          this.pendingRewrites.set(input.draftId, {
-            rev: built.request.rev,
-            sentAt: this.nowIso(),
-            confirmed: false,
-          });
-          this.publish();
-        }
+        if (this.session?.sessionId === session.sessionId) this.publish();
         return { status: 'sent', message: 'Rewrite request sent.' };
       }
       const injected = await this.withRetry(() => this.adapter.injectNextTurn(session.sessionId, text));
@@ -489,6 +491,13 @@ export class DraftSessionController {
         message: injected.detail ?? 'Added to your message. Send it in the chat to start the rewrite.',
       };
     } catch (err) {
+      // The send did not happen: drop our unconfirmed entry (a confirmed one means the
+      // host did echo the message, so it stays). Entries replaced by detectRewrite or a
+      // reset are not ours and are left alone.
+      if (ownPending !== undefined && this.pendingRewrites.get(input.draftId) === ownPending) {
+        if (previousPending !== undefined) this.pendingRewrites.set(input.draftId, previousPending);
+        else this.pendingRewrites.delete(input.draftId);
+      }
       const message = errorMessage(err);
       if (this.session?.sessionId === session.sessionId) this.addNotice('error', errorCode(err), message, input.draftId);
       return { status: 'error', message };

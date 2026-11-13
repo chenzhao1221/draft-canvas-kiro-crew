@@ -412,7 +412,7 @@ describe('REQ-12.2 selection rewrite through the controller', () => {
   // rewrite, which then overwrites the confirmed entry with `confirmed: false`.
   // The review still opens (REQ-12.8, first half) but the "reply had no new
   // version" notice (REQ-12.8, second half) is lost.
-  it.skip('REQ-12.8 keeps a rewrite confirmed when the host echoes the user message in the same tick [known gap: REQ-12.8]', async () => {
+  it('REQ-12.8 keeps a rewrite confirmed when the host echoes the user message in the same tick [known gap: REQ-12.8]', async () => {
     const harness = createHarness({}, plainHistory());
     await harness.start();
     await harness.controller.sendRewrite({ draftId: 'd', range: fullRange(BASE), instruction: 'Rewrite.' });
