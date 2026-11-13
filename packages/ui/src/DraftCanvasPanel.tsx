@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type CSSProperties, type ReactElement }
 import type { DraftSessionController, DraftState, HostAdapter, SelectionRange, SessionSnapshot } from '@draft-canvas/core';
 import { NoticeList, StatusBanners } from './Banners';
 import { DraftEditor } from './DraftEditor';
+import { I18nContext, createI18n, resolveLocale, useI18n, type MessageKey } from './i18n';
 import { MergeCompare } from './MergeCompare';
 import { ReviewView } from './ReviewView';
 import { RewritePopover } from './RewritePopover';
@@ -21,6 +22,12 @@ export interface DraftCanvasPanelProps {
    * See `styles.ts` for the names. The UI package does not read any host theme API.
    */
   cssVariables?: Record<string, string>;
+  /**
+   * Language of the panel as a BCP 47 tag, for example `zh-CN`. When absent, or when it is neither English
+   * nor Chinese, the panel uses `navigator.languages` / `navigator.language`, then English.
+   * See `resolveLocale` in `i18n.ts`.
+   */
+  locale?: string;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -34,19 +41,19 @@ interface DraftView {
 
 const DEFAULT_VIEW: DraftView = { version: null, compare: null, showChanges: false, previewHidden: false };
 
-const STATUS_LABEL: Record<DraftState['status'], string | null> = {
+const STATUS_KEY: Record<DraftState['status'], MessageKey | null> = {
   clean: null,
-  dirty: 'Unsent changes',
-  staged: 'In your message',
-  'staged-stale': 'Message has older changes',
-  sent: 'Sent, waiting for a new version',
-  'stale-base': 'Based on an older version',
+  dirty: 'status.dirty',
+  staged: 'status.staged',
+  'staged-stale': 'status.staged-stale',
+  sent: 'status.sent',
+  'stale-base': 'status.stale-base',
 };
 
-const STALE_TEXT: Record<NonNullable<DraftState['staleReason']>, string> = {
-  base_missing: 'The version your changes were based on is no longer in the chat history.',
-  base_changed: 'The version your changes were based on has changed since they were saved.',
-  newer_version: 'A newer version arrived after you made these changes.',
+const STALE_KEY: Record<NonNullable<DraftState['staleReason']>, MessageKey> = {
+  base_missing: 'stale.base_missing',
+  base_changed: 'stale.base_changed',
+  newer_version: 'stale.newer_version',
 };
 
 function sameRange(a: SelectionRange | null, b: SelectionRange | null): boolean {
@@ -64,14 +71,12 @@ function draftLabel(draft: DraftState): string {
 }
 
 function EmptyState({ openHint, phase }: { openHint: string | undefined; phase: SessionSnapshot['phase'] }): ReactElement {
+  const { t } = useI18n();
   return (
     <div style={{ ...styles.box, ...styles.muted }} data-testid="empty-state">
-      <div style={styles.title}>{phase === 'ready' ? 'No drafts yet' : 'Waiting for drafts'}</div>
-      <div>Ask the agent to write a draft, for example a letter, a post or an outline you want to refine.</div>
-      <div>
-        With the Draft Canvas skill installed, the agent puts the text in a draft block and it shows up here to edit.
-        Your edits go back to the agent with your next message.
-      </div>
+      <div style={styles.title}>{phase === 'ready' ? t('empty.noDrafts') : t('empty.waiting')}</div>
+      <div>{t('empty.ask')}</div>
+      <div>{t('empty.skill')}</div>
       {openHint !== undefined && openHint !== '' ? <div>{openHint}</div> : null}
     </div>
   );
@@ -89,12 +94,14 @@ interface DraftBodyProps {
 
 /** Header, pager and the main area (editor, preview, compare or review) of the selected draft. */
 function DraftBody({ controller, snapshot, draft, view, setView, selection, onSelectionChange }: DraftBodyProps): ReactElement {
+  const { t } = useI18n();
   const total = draft.versions.length;
   const latest = draft.versions[total - 1];
   const shownN = view.version ?? total;
   const olderShown = total > 0 && shownN < total;
   const previewVisible = draft.preview !== undefined && snapshot.active && !view.previewHidden;
-  const statusLabel = STATUS_LABEL[draft.status];
+  const statusKey = STATUS_KEY[draft.status];
+  const statusLabel = statusKey === null ? null : t(statusKey);
   const working = draft.workingCopy;
 
   const onEdit = useCallback(
@@ -118,26 +125,24 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
             type="button"
             style={{ ...styles.buttonSmall, ...(shownN <= 1 ? styles.buttonDisabled : {}) }}
             disabled={shownN <= 1}
-            aria-label="Previous version"
+            aria-label={t('version.prev')}
             onClick={() => goto(shownN - 1)}
           >
             ‹
           </button>
-          <span data-testid="version-label">
-            v{shownN} of {total}
-          </span>
+          <span data-testid="version-label">{t('version.label', { n: shownN, total })}</span>
           <button
             type="button"
             style={{ ...styles.buttonSmall, ...(!olderShown ? styles.buttonDisabled : {}) }}
             disabled={!olderShown}
-            aria-label="Next version"
+            aria-label={t('version.next')}
             onClick={() => goto(shownN + 1)}
           >
             ›
           </button>
           {olderShown ? (
             <button type="button" style={styles.buttonSmall} onClick={() => goto(total)}>
-              Latest
+              {t('version.latest')}
             </button>
           ) : null}
           {total >= 2 ? (
@@ -152,7 +157,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
                 })
               }
             >
-              {compare !== null ? 'Close compare' : 'Compare'}
+              {compare !== null ? t('compare.close') : t('compare.open')}
             </button>
           ) : null}
         </>
@@ -160,7 +165,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
       <span style={styles.spacer} />
       {draft.preview !== undefined && snapshot.active ? (
         <span style={{ ...styles.badge, ...styles.badgeStreaming }} data-testid="streaming-badge">
-          {draft.preview.closed ? 'new version received' : 'streaming'}
+          {draft.preview.closed ? t('badge.received') : t('badge.streaming')}
         </span>
       ) : null}
       {statusLabel !== null ? (
@@ -175,7 +180,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
     compare !== null ? (
       <div style={styles.row}>
         <label style={styles.muted}>
-          From{' '}
+          {t('compare.from')}{' '}
           <select
             style={styles.select}
             value={compare.a}
@@ -189,7 +194,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
           </select>
         </label>
         <label style={styles.muted}>
-          to{' '}
+          {t('compare.to')}{' '}
           <select
             style={styles.select}
             value={compare.b}
@@ -208,12 +213,12 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
   const staleBanner =
     draft.status === 'stale-base' && draft.staleReason !== undefined ? (
       <div style={bannerStyle('warning')} role="alert">
-        <span style={styles.spacer}>{STALE_TEXT[draft.staleReason]} They are not sent unless you review or discard them.</span>
+        <span style={styles.spacer}>{t(STALE_KEY[draft.staleReason])}</span>
         <button type="button" style={styles.buttonSmall} onClick={() => controller.openReview(draft.draftId)}>
-          Review against latest
+          {t('stale.reviewLatest')}
         </button>
         <button type="button" style={styles.buttonSmall} onClick={() => controller.discardChanges(draft.draftId)}>
-          Discard
+          {t('stale.discard')}
         </button>
       </div>
     ) : null;
@@ -247,8 +252,8 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
       <MergeCompare
         left={base.body}
         right={working.text}
-        leftLabel={`v${base.n} (agent)`}
-        rightLabel="Your changes"
+        leftLabel={t('view.agentVersion', { n: base.n })}
+        rightLabel={t('view.yourChanges')}
         lang={draft.lang}
       />
     );
@@ -259,7 +264,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
         text={draft.preview.body}
         readOnly
         lang={draft.preview.lang}
-        label="Streaming preview"
+        label={t('view.streamingPreview')}
       />
     );
   } else if (latest !== undefined && olderShown) {
@@ -270,7 +275,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
         text={shown.body}
         readOnly
         lang={shown.lang}
-        label={`Version ${shown.n}, read-only`}
+        label={t('view.versionReadOnly', { n: shown.n })}
       />
     );
   } else if (latest !== undefined) {
@@ -281,13 +286,13 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
         text={working?.text ?? latest.body}
         readOnly={!draft.editable}
         lang={latest.lang}
-        label={`${draftLabel(draft)}, latest version`}
+        label={t('view.latestVersion', { title: draftLabel(draft) })}
         onChange={onEdit}
         onSelectionChange={onSelectionChange}
       />
     );
   } else {
-    main = <div style={{ ...styles.box, ...styles.muted }}>Waiting for the agent to finish the draft…</div>;
+    main = <div style={{ ...styles.box, ...styles.muted }}>{t('draft.waitingFinish')}</div>;
   }
 
   const showSelection = canRewrite && selection !== null && draft.review === undefined;
@@ -298,11 +303,9 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
       {compareControls}
       {draft.preview !== undefined && snapshot.active && total > 0 ? (
         <div style={styles.row}>
-          <span style={styles.muted}>
-            {previewVisible ? 'Showing the incoming text.' : 'A new version is arriving.'}
-          </span>
+          <span style={styles.muted}>{previewVisible ? t('incoming.showing') : t('incoming.arriving')}</span>
           <button type="button" style={styles.buttonSmall} onClick={() => setView({ previewHidden: !view.previewHidden })}>
-            {previewVisible ? 'Show current version' : 'Show incoming text'}
+            {previewVisible ? t('incoming.showCurrent') : t('incoming.showIncoming')}
           </button>
         </div>
       ) : null}
@@ -333,12 +336,15 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
  * editor state survives. The controller stops publishing and omits streaming previews while hidden; the
  * panel starts no timers or animations, and the controller catches up once when it becomes visible.
  * `active === undefined` counts as visible.
+ *
+ * Language: English by default; Simplified Chinese when `locale` or the browser language says so.
  */
-export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: DraftCanvasPanelProps): ReactElement {
+export function DraftCanvasPanel({ adapter, active, openHint, cssVariables, locale }: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, DraftView>>({});
   const [selection, setSelection] = useState<SelectionRange | null>(null);
+  const i18n = useMemo(() => createI18n(resolveLocale(locale !== undefined ? { preferred: locale } : {})), [locale]);
 
   const rootStyle = useMemo<CSSProperties>(
     () => ({
@@ -353,11 +359,15 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: Dr
     setSelection((current) => (sameRange(current, range) ? current : range));
   }, []);
 
+  const { t } = i18n;
+
   if (controller === null || snapshot === null) {
     return (
-      <div style={rootStyle} data-testid="draft-canvas-panel">
-        <div style={styles.muted}>Starting Draft Canvas…</div>
-      </div>
+      <I18nContext.Provider value={i18n}>
+        <div style={rootStyle} data-testid="draft-canvas-panel" lang={i18n.locale}>
+          <div style={styles.muted}>{t('panel.starting')}</div>
+        </div>
+      </I18nContext.Provider>
     );
   }
 
@@ -377,10 +387,10 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: Dr
   const sessionPicker =
     snapshot.sessions.length > 1 || mustChoose ? (
       <label style={mustChoose ? { ...styles.title, display: 'flex', alignItems: 'center', gap: 6 } : styles.muted}>
-        {mustChoose ? 'Choose a chat to follow' : 'Chat'}{' '}
+        {mustChoose ? t('session.choose') : t('session.chat')}{' '}
         <select
           style={styles.select}
-          aria-label="Chat"
+          aria-label={t('session.chat')}
           data-testid="session-picker"
           value={snapshot.session?.sessionId ?? ''}
           onChange={(e) => {
@@ -388,7 +398,7 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: Dr
             if (ref !== undefined) void controller.selectSession(ref);
           }}
         >
-          {snapshot.session === null ? <option value="">Choose a chat…</option> : null}
+          {snapshot.session === null ? <option value="">{t('session.chooseOption')}</option> : null}
           {snapshot.sessions.map((s) => (
             <option key={s.sessionId} value={s.sessionId}>
               {s.title ?? s.sessionId}
@@ -401,69 +411,73 @@ export function DraftCanvasPanel({ adapter, active, openHint, cssVariables }: Dr
   const noSession = snapshot.phase === 'ready' && snapshot.session === null;
 
   return (
-    <div style={rootStyle} data-testid="draft-canvas-panel" aria-hidden={active === false ? true : undefined}>
-      <StatusBanners snapshot={snapshot} controller={controller} />
+    <I18nContext.Provider value={i18n}>
+      <div
+        style={rootStyle}
+        data-testid="draft-canvas-panel"
+        lang={i18n.locale}
+        aria-hidden={active === false ? true : undefined}
+      >
+        <StatusBanners snapshot={snapshot} controller={controller} />
 
-      {sessionPicker !== null || drafts.length > 1 ? (
-        <div style={styles.row}>
-          {sessionPicker}
-          {drafts.length > 1
-            ? drafts.map((d) => (
-                <button
-                  key={d.draftId}
-                  type="button"
-                  style={{ ...styles.chip, ...(selected?.draftId === d.draftId ? styles.chipSelected : {}) }}
-                  aria-pressed={selected?.draftId === d.draftId}
-                  title={d.draftId}
-                  onClick={() => {
-                    setSelection(null);
-                    setSelectedId(d.draftId);
-                  }}
-                >
-                  {draftLabel(d)}
-                  {d.preview !== undefined && snapshot.active ? ' ⋯' : ''}
-                  {d.status === 'dirty' || d.status === 'staged-stale' ? ' •' : ''}
-                </button>
-              ))
-            : null}
-        </div>
-      ) : null}
+        {sessionPicker !== null || drafts.length > 1 ? (
+          <div style={styles.row}>
+            {sessionPicker}
+            {drafts.length > 1
+              ? drafts.map((d) => (
+                  <button
+                    key={d.draftId}
+                    type="button"
+                    style={{ ...styles.chip, ...(selected?.draftId === d.draftId ? styles.chipSelected : {}) }}
+                    aria-pressed={selected?.draftId === d.draftId}
+                    title={d.draftId}
+                    onClick={() => {
+                      setSelection(null);
+                      setSelectedId(d.draftId);
+                    }}
+                  >
+                    {draftLabel(d)}
+                    {d.preview !== undefined && snapshot.active ? ' ⋯' : ''}
+                    {d.status === 'dirty' || d.status === 'staged-stale' ? ' •' : ''}
+                  </button>
+                ))
+              : null}
+          </div>
+        ) : null}
 
-      {noSession ? (
-        <div style={{ ...styles.box, ...styles.muted }} data-testid="no-session">
-          {snapshot.sessions.length > 0 ? (
-            <div>
-              No chat is selected yet. Pick the chat you are working in from the list above, and its drafts will
-              appear here.
-            </div>
-          ) : (
-            <>
-              <div>No chat found. Open or start a chat, then check again.</div>
-              <div>
-                <button type="button" style={styles.buttonSmall} onClick={() => void controller.refresh()}>
-                  Check again
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      ) : null}
+        {noSession ? (
+          <div style={{ ...styles.box, ...styles.muted }} data-testid="no-session">
+            {snapshot.sessions.length > 0 ? (
+              <div>{t('nosession.pick')}</div>
+            ) : (
+              <>
+                <div>{t('nosession.none')}</div>
+                <div>
+                  <button type="button" style={styles.buttonSmall} onClick={() => void controller.refresh()}>
+                    {t('nosession.checkAgain')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
 
-      {selected === undefined ? (
-        noSession ? null : <EmptyState openHint={openHint} phase={snapshot.phase} />
-      ) : (
-        <DraftBody
-          controller={controller}
-          snapshot={snapshot}
-          draft={selected}
-          view={view}
-          setView={setView}
-          selection={selection}
-          onSelectionChange={onSelectionChange}
-        />
-      )}
+        {selected === undefined ? (
+          noSession ? null : <EmptyState openHint={openHint} phase={snapshot.phase} />
+        ) : (
+          <DraftBody
+            controller={controller}
+            snapshot={snapshot}
+            draft={selected}
+            view={view}
+            setView={setView}
+            selection={selection}
+            onSelectionChange={onSelectionChange}
+          />
+        )}
 
-      <NoticeList notices={snapshot.notices} controller={controller} />
-    </div>
+        <NoticeList notices={snapshot.notices} controller={controller} />
+      </div>
+    </I18nContext.Provider>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { DraftSessionController, Notice, NoticeLevel, SessionSnapshot } from '@draft-canvas/core';
+import { useI18n } from './i18n';
 import { bannerStyle, styles } from './styles';
 
 function Banner({
@@ -35,24 +36,25 @@ export function StatusBanners({
   snapshot: SessionSnapshot;
   controller: DraftSessionController;
 }): ReactElement | null {
+  const { t } = useI18n();
   const items: ReactElement[] = [];
 
   if (snapshot.phase === 'connecting') {
     items.push(
       <Banner key="connecting" level="info">
-        Connecting to {snapshot.host.info.displayName}…
+        {t('banner.connecting', { host: snapshot.host.info.displayName })}
       </Banner>,
     );
   } else if (snapshot.phase === 'loading') {
     items.push(
       <Banner key="loading" level="info">
-        Loading the chat history…
+        {t('banner.loading')}
       </Banner>,
     );
   } else if (snapshot.phase === 'error') {
     items.push(
-      <Banner key="error" level="error" action={{ label: 'Retry', onClick: () => void controller.retryConnect() }}>
-        Could not reach {snapshot.host.info.displayName}. Your drafts are not shown until the connection works.
+      <Banner key="error" level="error" action={{ label: t('action.retry'), onClick: () => void controller.retryConnect() }}>
+        {t('banner.error', { host: snapshot.host.info.displayName })}
       </Banner>,
     );
   }
@@ -60,13 +62,13 @@ export function StatusBanners({
   if (snapshot.connection === 'reconnecting') {
     items.push(
       <Banner key="reconnecting" level="warning">
-        Connection lost. Reconnecting… New replies may be missing until it is back.
+        {t('banner.reconnecting')}
       </Banner>,
     );
   } else if (snapshot.connection === 'disconnected' && snapshot.phase !== 'error') {
     items.push(
-      <Banner key="disconnected" level="error" action={{ label: 'Reload', onClick: () => void controller.refresh() }}>
-        Disconnected from {snapshot.host.info.displayName}.
+      <Banner key="disconnected" level="error" action={{ label: t('action.reload'), onClick: () => void controller.refresh() }}>
+        {t('banner.disconnected', { host: snapshot.host.info.displayName })}
       </Banner>,
     );
   }
@@ -74,8 +76,7 @@ export function StatusBanners({
   if (snapshot.fidelity === 'context-only') {
     items.push(
       <Banner key="fidelity" level="warning">
-        Your changes go to the agent when you send your message. Whether they stay in the saved chat history after a
-        reload has not been confirmed for {snapshot.host.info.displayName} yet, so do not rely on them appearing there.
+        {t('banner.fidelity', { host: snapshot.host.info.displayName })}
       </Banner>,
     );
   }
@@ -83,8 +84,7 @@ export function StatusBanners({
   if (snapshot.completeness === 'window') {
     items.push(
       <Banner key="window" level="info">
-        Only part of this chat&apos;s history is available. Older versions may be missing, and version numbers count from
-        the first one that is visible.
+        {t('banner.window')}
       </Banner>,
     );
   }
@@ -92,7 +92,7 @@ export function StatusBanners({
   if (snapshot.storageMode === 'memory') {
     items.push(
       <Banner key="memory" level="info">
-        Unsent changes are kept in memory only and are lost when this panel closes.
+        {t('banner.memory')}
       </Banner>,
     );
   }
@@ -109,6 +109,7 @@ export function NoticeList({
   notices: readonly Notice[];
   controller: DraftSessionController;
 }): ReactElement | null {
+  const { t, msg } = useI18n();
   if (notices.length === 0) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-testid="notices">
@@ -116,9 +117,9 @@ export function NoticeList({
         <Banner
           key={notice.id}
           level={notice.level}
-          action={{ label: 'Dismiss', onClick: () => controller.dismissNotice(notice.id) }}
+          action={{ label: t('action.dismiss'), onClick: () => controller.dismissNotice(notice.id) }}
         >
-          {notice.message}
+          {msg(notice.message)}
         </Banner>
       ))}
     </div>

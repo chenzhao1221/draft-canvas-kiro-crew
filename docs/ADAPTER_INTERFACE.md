@@ -779,7 +779,7 @@ Package `packages/hosts/kiro-crew`, a Crew App with id `draft-canvas` (display n
 | `sendNow` | `POST /api/chat` first, with the unverified default body `{ "slot": <slot>, "text": <text> }` (V-5, *verify*; overridable). If the POST fails, one fallback to `openChat({ slotKey, message: text, autoSend: true })`. No call is repeated and the fallback is skipped when the POST succeeded |
 | `storage` | Panel tab `localStorage`, key `draft-canvas:v1:wc:<encodeURIComponent(sessionId)>:<encodeURIComponent(draftId)>` |
 | Visibility | `useAppInfo().active` passed as `active` |
-| `permissions.api` | Only `GET /api/chat/slots`, `GET /api/chat/slots/{slot}`, `POST /api/chat` |
+| `permissions.api` | `["/api/chat/slots", "/api/chat"]`: bare paths, because the Crew 0.12.2 SDK compares the pathname as written and has no method prefix or `{slot}` syntax. `/api/chat/slots` also covers `GET /api/chat/slots/{slot}` (the history route), and `/api/chat` covers `POST /api/chat`. The routes the adapter calls are `GET /api/chat/slots`, `GET /api/chat/slots/{slot}` and `POST /api/chat`; the SDK cannot restrict by method. See `docs/hosts/kiro-crew.md` |
 
 Capabilities: `canStreamTokens: true`, `canSendNow: true`, `canAppendToComposer: true`, `canRewritePersistedUserMessage: false` (unverified until section 8.1; the composer text is meant to become the user's own message when sent), `canAutoOpenPanel: false`, `hasHostStorage: true`, `canReadFullHistory: false` (history is reported as a window). No size caps are set. The skill is **not** bundled in `app.json` (V-8, *verify*: whether a Crew App can bundle a skill is not documented in the project's notes); it is installed by hand.
 

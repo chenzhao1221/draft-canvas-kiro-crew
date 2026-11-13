@@ -254,7 +254,7 @@ Illustrative; keys other than `contributes.panelTabs`, `permissions.api` and `mi
 {
   "name": "draft-canvas",
   "displayName": "Draft Canvas",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Edit assistant drafts in a side panel; send your edits with your next message.",
   "license": "Apache-2.0",
   "minKiroCrewVersion": "0.12.2",
@@ -271,13 +271,13 @@ Illustrative; keys other than `contributes.panelTabs`, `permissions.api` and `mi
     ]
   },
   "permissions": {
-    "api": ["GET /api/chat/slots", "GET /api/chat/slots/{slot}", "POST /api/chat"]
+    "api": ["/api/chat/slots", "/api/chat"]
   }
 }
 ```
 
 - `entry` has no `ui/` prefix (the host resolves it under the app's `ui/` directory).
-- The `permissions.api` entry syntax follows the manifest docs (V-7); the set of routes is fixed to these three.
+- `permissions.api` holds bare pathnames. The Crew 0.12.2 SDK compares the request pathname with each entry as written (a bare path also matches everything below it); it has no `"METHOD /path"` form and no `{slot}` parameter (V-7, observed after the first install failed). The list is `/api/chat/slots` (history route included) and `/api/chat`. No wildcard is granted.
 - No `ui.pages`, no `mcpServers`, no MCP App, no `backend` in v1 (a backend route appears only if the hook fallback is built, §7.6).
 - Skill registration: if Crew Apps can bundle a skill, the manifest references `skill/draft-fence.md`; otherwise the README tells the user how to install it as a Crew steering/skill file (V-8).
 
@@ -316,7 +316,7 @@ Each item is checked against the local Crew 0.12.2 docs (`kiro_crew\docs\apps.md
 | V-4 | Shape and completeness of `GET /api/chat/slots/{slot}` | Report `'window'` |
 | V-5 | `POST /api/chat` request body | `sendNow` posts `{ slot, text }` (unverified), then falls back once to `openChat({ autoSend: true })` |
 | V-6 | Whether `openChat` with `autoSend: false` adds a separator, focuses or switches chat | Adapter adds `\n\n` |
-| V-7 | `permissions.api` entry syntax | Per manifest docs |
+| V-7 | `permissions.api` entry syntax | Bare pathnames, matched as written (observed in the Crew 0.12.2 SDK) |
 | V-8 | Whether apps can bundle a skill | Steering-file install instructions in README |
 | V-9 | Required top-level `app.json` keys | Per manifest docs |
 | V-10 | Reload test (ADAPTER §8.1) of the composer path | Fallback §7.6 |

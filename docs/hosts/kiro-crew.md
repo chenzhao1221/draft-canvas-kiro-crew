@@ -27,10 +27,50 @@ T-47 (recorded-traffic tests), T-48 (packaging) and T-49 (reload test) are WorkB
 | V-4 | Shape and completeness of `GET /api/chat/slots/{slot}` | r0: this route returns the message history for a slot. Its shape, and whether it starts at the first message, are not stated. | **Default (unverified)**: report `'window'` | `src/history.ts` accepts a bare array or a wrapper object (`messages`, `history`, `items`, …) and probes field names. Missing ids become `${slot}:${index}`. `completeness` is always `'window'`, `canReadFullHistory` is `false`, and the panel says older versions may be missing and that numbering starts at the first visible version. |
 | V-5 | `POST /api/chat` request body | r0 lists `POST /api/chat` and the Python client's `send_message(slot, text)` but gives no body. r0 also documents `openChat` with `autoSend: true` (or omitted) as sending immediately. | **Default (unverified)**: body `{ "slot": <slot key>, "text": <message> }` | `sendNow` posts that body to `/api/chat` first. If the call fails with any error, it falls back **once** to `openChat({ slotKey, message, autoSend: true })`. If the POST succeeds, `openChat` is not called. Neither call is retried. A `postChatBody` option on `KiroCrewAdapter` overrides the body once the real one is known. A POST that fails after Crew already accepted the text (for example a timeout) can lead to a second message through the fallback. |
 | V-6 | Does `openChat` with `autoSend: false` add a separator, focus, or switch chat? | r0 and the design: it appends to that session's unsent composer draft. Separator, focus and chat switching are not stated. | Append: **documented**. Rest: **default (unverified)** | `injectNextTurn` passes `"\n\n" + text`. The adapter cannot read the composer, so it always starts a new paragraph. If Crew already separates appended text, there is a harmless extra blank line. |
-| V-7 | `permissions.api` entry syntax | r0: `permissions.api` must allowlist the chat routes the app calls. The design's manifest example writes them as `"METHOD /path"` strings. | **Default (unverified)**: `"METHOD /path"` strings | `app.json` lists exactly `GET /api/chat/slots`, `GET /api/chat/slots/{slot}`, `POST /api/chat`. |
+| V-7 | `permissions.api` entry syntax | Corrected after a live failure. r0 and the design guessed `"METHOD /path"` strings. The Crew 0.12.2 app-sdk compares the request **pathname only** (query string removed) with each declared string as written. It strips no method prefix and has no `{slot}` parameters. An entry without a trailing `*` matches that path and everything below it (`path === entry \|\| path.startsWith(entry + "/")`). The SDK refused the old entries with `App "draft-canvas" not permitted to access /api/chat/slots`. | **Observed (Crew 0.12.2 host bundle, read by the owner)** | `app.json` lists bare paths: `/api/chat/slots` (also covers `/api/chat/slots/<slot>`) and `/api/chat`. The matcher cannot restrict by HTTP method, and `/api/chat` also covers anything below it, so no narrower list can allow `POST /api/chat`. `test/permissions.test.ts` holds a copy of the matcher and checks the manifest against the adapter's routes. See [Permission matcher](#permission-matcher-crew-0122). |
 | V-8 | Can an app bundle a skill? | Not documented in the in-repo research. | **Unverified**: manual install | `app.json` has no skill field. `skill/draft-fence.md` ends with manual install notes. The place where Crew reads skills or steering files is not recorded here. |
 | V-9 | Required top-level `app.json` keys | r0: an app is a directory with `app.json`. `contributes.panelTabs` has at most 8 entries, each requiring `id`, `title`, `menuLabel` and `entry`, with optional `menuDescription` and `icon` (a lucide-react name). `id` matches `^[a-z][a-z0-9_-]{0,63}$`. `entry` must not start with `ui/`. | `panelTabs` rules: **documented**. Other top-level keys (`name`, `displayName`, `version`, `description`, `license`): **default (unverified)** from the design's illustrative manifest | `app.json` follows the design's example. Check it against the manifest docs before packaging (T-48). |
 | V-10 | Reload test of the composer path (ADAPTER_INTERFACE 8.1) | Not run (T-49). | **Unverified** | `injectNextTurn` returns `fidelity: 'context-only'` with `requiresUserSend: true`, and `canRewritePersistedUserMessage` is `false`. ADAPTER_INTERFACE section 8 says to report `'context-only'` when unsure, and `'persisted'` is forbidden until the test passes. The composer path is meant to put the changelog into the user's own message, but nobody has checked. The panel banner says so without claiming either outcome. If the test shows the text is not persisted, build the hook fallback (T-50). If it passes, switch the adapter to `'persisted'` and record Crew version and date. |
+
+## Permission matcher (Crew 0.12.2)
+
+Found after the first install failed with `[app-sdk] App "draft-canvas" not permitted to access /api/chat/slots. Declared: [GET /api/chat/slots, GET /api/chat/slots/{slot}, POST /api/chat]`. The cause was the manifest syntax (V-7), not a missing route. The matcher in the host's app-sdk, as the owner extracted it from the 0.12.2 bundle:
+
+```js
+// allowed = permissions.api entries as declared in app.json; path = new URL(url, "http://localhost").pathname
+function isAllowed(allowed, path) {
+  return allowed.some((raw) => {
+    const n = raw.trim();
+    if (!n) return false;
+    if (n.endsWith("/*")) {
+      const e = n.slice(0, -2);
+      return path === e || path.startsWith(e + "/");
+    }
+    return n.endsWith("*")
+      ? path.startsWith(n.slice(0, -1))
+      : path === n || path.startsWith(n + "/");
+  });
+}
+```
+
+What follows from it:
+
+- Only the pathname is checked. `"GET /api/chat/slots"` can never equal `/api/chat/slots`, and `/api/chat/slots/{slot}` matches only that literal path.
+- A bare path is a prefix on `/` boundaries. `"/api/chat/slots"` allows `/api/chat/slots` and `/api/chat/slots/<slot>`. `"/api/chat"` allows `/api/chat` and, by the same rule, everything below it.
+- There is no method restriction. The declared list says which paths the app may call, not with which verb.
+- `app.json` therefore declares `["/api/chat/slots", "/api/chat"]`. It grants no `/api/*`. `/api/apps`, `/api/settings` and `/api/chatter` stay refused.
+
+`packages/hosts/kiro-crew/test/permissions.test.ts` encodes this matcher (copied, with no SDK dependency) and checks that the manifest allows `ROUTE_SLOTS`, `slotRoute(<slot>)` and `ROUTE_CHAT` from `src/adapter.ts`, and refuses unrelated paths. The matcher itself is an observation of 0.12.2; a later Crew version may change it.
+
+## Language
+
+The panel is English by default and has a Simplified Chinese (zh-CN) table. Selection order:
+
+1. A language reported by the host. Crew 0.12.2 reports none: `useAppInfo()` returns `active`, `name`, `version` and `hostVersion`, and `useTheme()` returns `mode`, `accent` and `colorTheme`. Nothing was invented here; `crewLocale(preferred)` in `src/locale.ts` takes one if a later SDK exposes it.
+2. `navigator.languages`, then `navigator.language`. The first English or Chinese tag decides.
+3. English.
+
+`zh`, `zh-CN`, `zh-SG`, `zh-Hans` (any region) select Chinese. `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` select **English**, because there is no Traditional Chinese table. Messages that come from `@draft-canvas/core` in English (for example "There are no changes to add.") are translated in the panel when they are known strings. Text that comes from the host or the browser, such as an HTTP error, is shown as received. The `app.json` strings (tab title, menu description) and the skill file stay English; Crew has no per-language manifest fields in the sources used here.
 
 ## Other facts used (all from the r0 notes)
 

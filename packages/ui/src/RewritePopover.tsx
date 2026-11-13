@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import type { DraftSessionController, DraftState, RewriteMode, RewriteResult, SelectionRange } from '@draft-canvas/core';
+import { useI18n, type I18n } from './i18n';
 import { bannerStyle, styles } from './styles';
 
 export interface RewritePopoverProps {
@@ -10,10 +11,10 @@ export interface RewritePopoverProps {
   mode: RewriteMode;
 }
 
-function describeRange(range: SelectionRange): string {
+function describeRange(range: SelectionRange, t: I18n['t']): string {
   return range.startLine === range.endLine
-    ? `line ${range.startLine}`
-    : `lines ${range.startLine}–${range.endLine}`;
+    ? t('rewrite.line', { n: range.startLine })
+    : t('rewrite.lines', { a: range.startLine, b: range.endLine });
 }
 
 /**
@@ -22,6 +23,7 @@ function describeRange(range: SelectionRange): string {
  * selection that includes unsent edits; core supplies the message for the second case.
  */
 export function RewritePopover({ controller, draft, range, mode }: RewritePopoverProps): ReactElement | null {
+  const { t, msg } = useI18n();
   const [instruction, setInstruction] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RewriteResult | null>(null);
@@ -38,7 +40,7 @@ export function RewritePopover({ controller, draft, range, mode }: RewritePopove
   const pending = draft.pendingRewrite !== undefined;
   const empty = instruction.trim() === '';
   const blocked = !check.ok || pending || busy || empty;
-  const sendLabel = mode === 'compose' ? 'Add to my message' : 'Send';
+  const sendLabel = mode === 'compose' ? t('rewrite.addToMessage') : t('rewrite.send');
 
   const onSend = (): void => {
     if (blocked) return;
@@ -53,7 +55,7 @@ export function RewritePopover({ controller, draft, range, mode }: RewritePopove
       .catch((err: unknown) =>
         setResult({
           status: 'error',
-          message: err instanceof Error ? err.message : 'Could not send the rewrite request.',
+          message: err instanceof Error ? err.message : t('rewrite.sendFailed'),
         }),
       )
       .finally(() => setBusy(false));
@@ -62,14 +64,14 @@ export function RewritePopover({ controller, draft, range, mode }: RewritePopove
   return (
     <div style={styles.box} data-testid="rewrite-popover">
       <div style={styles.row}>
-        <span style={styles.title}>Rewrite selection</span>
-        <span style={styles.muted}>{describeRange(range)}</span>
+        <span style={styles.title}>{t('rewrite.title')}</span>
+        <span style={styles.muted}>{describeRange(range, t)}</span>
       </div>
       <textarea
         style={styles.textarea}
         value={instruction}
-        placeholder="What should change in this passage?"
-        aria-label="Rewrite instruction"
+        placeholder={t('rewrite.placeholder')}
+        aria-label={t('rewrite.instructionLabel')}
         disabled={pending}
         onChange={(e) => setInstruction(e.target.value)}
         onKeyDown={(e) => {
@@ -81,12 +83,12 @@ export function RewritePopover({ controller, draft, range, mode }: RewritePopove
       />
       {!check.ok ? (
         <div style={bannerStyle('warning')} role="alert">
-          {check.message}
+          {msg(check.message)}
         </div>
       ) : null}
       {pending ? (
         <div style={bannerStyle('info')} role="status">
-          Waiting for the agent&apos;s reply to your rewrite request…
+          {t('rewrite.waiting')}
         </div>
       ) : null}
       {result !== null ? (
@@ -94,12 +96,12 @@ export function RewritePopover({ controller, draft, range, mode }: RewritePopove
           style={bannerStyle(result.status === 'sent' || result.status === 'queued_in_composer' ? 'info' : 'warning')}
           role="status"
         >
-          {result.message}
+          {msg(result.message)}
         </div>
       ) : null}
       <div style={styles.row}>
         <span style={styles.muted}>
-          {mode === 'compose' ? 'The request goes into your message. Send it in the chat.' : 'Sent to the chat right away.'}
+          {mode === 'compose' ? t('rewrite.hintCompose') : t('rewrite.hintSend')}
         </span>
         <span style={styles.spacer} />
         <button

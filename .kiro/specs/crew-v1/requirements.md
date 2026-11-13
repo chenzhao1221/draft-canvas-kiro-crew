@@ -133,7 +133,7 @@ Notation: EARS. "THE SYSTEM" means Draft Canvas (core + ui + Kiro Crew adapter a
 
 15.1 THE app SHALL be a Crew App with id `draft-canvas`, display name "Draft Canvas" and `minKiroCrewVersion` `0.12.2`.
 15.2 THE manifest SHALL declare one `contributes.panelTabs` entry with id `draft-canvas`, a `title`, `menuLabel`, a lucide icon name, and an `entry` without a `ui/` prefix.
-15.3 THE manifest's `permissions.api` SHALL list only `GET /api/chat/slots`, `GET /api/chat/slots/{slot}` and `POST /api/chat` (plus a fallback route only if REQ-11 applies).
+15.3 THE manifest's `permissions.api` SHALL allow the routes `GET /api/chat/slots`, `GET /api/chat/slots/{slot}` and `POST /api/chat` and no others (plus a fallback route only if REQ-11 applies). Entries SHALL be bare pathnames (`/api/chat/slots`, `/api/chat`), because the Crew 0.12.2 SDK matches the pathname as written and has no method or `{slot}` syntax.
 15.4 THE app SHALL treat `@kirocrew/app-sdk`, React, ReactDOM and lucide-react as host-provided externals and SHALL NOT bundle them.
 15.5 THE app SHALL NOT include an MCP App, `ui.pages`, or a block editor in v1.
 15.6 Because Crew has no API to open a panel tab, THE README, the skill and the panel's empty state SHALL tell the user to open Draft Canvas from the chat side-panel + menu; THE SYSTEM SHALL NOT attempt to open the tab programmatically.

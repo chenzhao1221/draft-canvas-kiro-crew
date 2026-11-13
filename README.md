@@ -50,6 +50,10 @@ These install and uninstall routes come from the research notes in this reposito
 7. **Versions.** Use the pager (‹ and ›, "v2 of 3") to read older versions, **Compare** to see two versions side by side, and **Show my changes** to see your edits against the version they are based on.
 8. **Review changes.** When the agent replies with a new version, **Review changes** shows a per-hunk view. Accept or reject each hunk, or accept or reject all, then click Done.
 
+### Language
+
+The panel is in English by default and also has Simplified Chinese (zh-CN). Kiro Crew 0.12.2 does not tell apps the interface language, so the panel follows the browser language (`navigator.languages`, then `navigator.language`): `zh`, `zh-CN`, `zh-SG` and `zh-Hans` give Chinese; everything else, including Traditional Chinese (`zh-TW`, `zh-HK`, `zh-Hant`), gives English. Tab and menu names in `app.json` and the skill file stay in English.
+
 ## Limits and unverified items
 
 Limits by design:
@@ -70,7 +74,7 @@ Unverified, and treated carefully in the code:
 | Whether the history route returns the whole chat | Assumed to be a window. | "Older versions may be missing" is always shown. |
 | Body of `POST /api/chat` | `{ "slot": <chat>, "text": <message> }`, copied in spirit from the Python client's `send_message(slot, text)`. | Rewrite requests try this first. If it fails, the panel falls back once to the in-app chat launcher with auto-send. If the first request had actually been accepted, a second message can result. |
 | Payload shapes of the `chat_chunk`, `chat_done` and `chat_message` frames | Several field names are probed. | Live updates may not map correctly until traffic is recorded. |
-| Manifest details and skill bundling | Taken from the design and research notes. | Check against the Crew docs when packaging. |
+| Manifest details and skill bundling | Taken from the design and research notes. | Check against the Crew docs when packaging. `permissions.api` was the first manifest detail to be corrected: app version 0.1.0 used `"METHOD /path"` strings, which the Crew 0.12.2 SDK never matches, so the panel could not read the chat list. Version 0.1.1 declares bare paths (`/api/chat/slots`, `/api/chat`). |
 
 The details and the status of each item are in [`docs/hosts/kiro-crew.md`](docs/hosts/kiro-crew.md).
 

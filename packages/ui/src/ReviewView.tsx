@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Hunk, HunkDecision, ReviewState } from '@draft-canvas/core';
+import { useI18n } from './i18n';
 import { styles } from './styles';
 
 export interface ReviewViewProps {
@@ -11,13 +12,14 @@ export interface ReviewViewProps {
 }
 
 function Lines({ text, kind }: { text: string; kind: 'add' | 'del' }): ReactElement {
-  const label = kind === 'add' ? 'Agent version' : 'Your text';
+  const { t } = useI18n();
+  const label = kind === 'add' ? t('review.agentVersion') : t('review.yourText');
   return (
     <pre
       style={{ ...styles.pre, ...(kind === 'add' ? styles.preAdd : styles.preDel) }}
       aria-label={label}
     >
-      {text === '' ? '(empty line)' : text}
+      {text === '' ? t('review.emptyLine') : text}
     </pre>
   );
 }
@@ -33,13 +35,14 @@ function HunkRow({
   decision: HunkDecision | null;
   onDecision: (decision: HunkDecision | null) => void;
 }): ReactElement {
+  const { t } = useI18n();
   const accepted = decision === 'accept';
   const rejected = decision === 'reject';
   return (
     <li style={styles.hunk} data-testid="review-hunk">
       <div style={styles.hunkBar}>
         <span style={styles.muted}>
-          Change {hunk.index + 1} of {total}
+          {t('review.change', { n: hunk.index + 1, total })}
         </span>
         <span style={styles.spacer} />
         <button
@@ -48,7 +51,7 @@ function HunkRow({
           aria-pressed={rejected}
           onClick={() => onDecision(rejected ? null : 'reject')}
         >
-          Reject
+          {t('review.reject')}
         </button>
         <button
           type="button"
@@ -56,7 +59,7 @@ function HunkRow({
           aria-pressed={accepted}
           onClick={() => onDecision(accepted ? null : 'accept')}
         >
-          Accept
+          {t('review.accept')}
         </button>
       </div>
       {hunk.leftEnd > hunk.leftStart ? <Lines text={hunk.leftText} kind="del" /> : null}
@@ -72,17 +75,18 @@ function HunkRow({
  * A change left undecided keeps the user's text.
  */
 export function ReviewView({ review, onDecision, onDecideAll, onDone, onCancel }: ReviewViewProps): ReactElement {
+  const { t, msg } = useI18n();
   const undecided = review.decisions.filter((d) => d === null).length;
   return (
     <div style={{ ...styles.editorBox, padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="review-view">
       <div style={styles.row}>
-        <span style={styles.title}>Review changes</span>
+        <span style={styles.title}>{t('review.title')}</span>
         <span style={styles.muted}>
-          {review.leftLabel} → version {review.rightVersion}
+          {t('review.toVersion', { label: msg(review.leftLabel), n: review.rightVersion })}
         </span>
       </div>
       {review.hunks.length === 0 ? (
-        <div style={styles.muted}>No differences.</div>
+        <div style={styles.muted}>{t('review.noDiff')}</div>
       ) : (
         <ul style={styles.list}>
           {review.hunks.map((hunk) => (
@@ -98,18 +102,18 @@ export function ReviewView({ review, onDecision, onDecideAll, onDone, onCancel }
       )}
       <div style={styles.row}>
         <button type="button" style={styles.button} onClick={() => onDecideAll('reject')}>
-          Reject all
+          {t('review.rejectAll')}
         </button>
         <button type="button" style={styles.button} onClick={() => onDecideAll('accept')}>
-          Accept all
+          {t('review.acceptAll')}
         </button>
         <span style={styles.spacer} />
-        {undecided > 0 ? <span style={styles.muted}>{undecided} undecided keep your text</span> : null}
+        {undecided > 0 ? <span style={styles.muted}>{t('review.undecided', { count: undecided })}</span> : null}
         <button type="button" style={styles.button} onClick={onCancel}>
-          Cancel
+          {t('review.cancel')}
         </button>
         <button type="button" style={styles.buttonPrimary} onClick={onDone}>
-          Done
+          {t('review.done')}
         </button>
       </div>
     </div>

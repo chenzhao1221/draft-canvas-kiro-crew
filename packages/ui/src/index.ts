@@ -6,3 +6,5 @@ export { useDraftSession } from './useDraftSession';
 export type { DraftSession } from './useDraftSession';
 export { LABEL_ADD, LABEL_ALREADY, LABEL_UPDATE, stageButtonState } from './StagingBar';
 export type { StageButtonState } from './StagingBar';
+export { DEFAULT_LOCALE, createI18n, localeFromTag, resolveLocale } from './i18n';
+export type { I18n, Locale, MessageKey, NavigatorLanguages, ResolveLocaleOptions } from './i18n';

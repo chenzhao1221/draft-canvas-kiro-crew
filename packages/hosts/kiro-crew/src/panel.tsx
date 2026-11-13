@@ -3,9 +3,9 @@ import { useAppApi, useAppEvents, useAppInfo, useChatLauncher, useTheme } from '
 import { DraftCanvasPanel } from '@draft-canvas/ui';
 import { KiroCrewAdapter } from './adapter';
 import type { CrewBindings } from './bindings';
+import { OPEN_HINT, crewLocale, openHintFor } from './locale';
 
-/** Shown when the panel is empty, and repeated by the skill and the README (D5). */
-export const OPEN_HINT = 'Open Draft Canvas from the chat side-panel + menu.';
+export { OPEN_HINT };
 
 /** CSS variable overrides for dark mode; the UI package falls back to neutral colors otherwise. */
 const DARK_VARIABLES: Record<string, string> = {
@@ -45,6 +45,9 @@ export default function DraftCanvasTab(): ReactElement {
     return new KiroCrewAdapter({ bindings });
   }, []);
 
+  // English by default; Simplified Chinese when the browser language is Chinese (the SDK exposes no language).
+  const locale = useMemo(() => crewLocale(), []);
+
   // The three frames the adapter turns into HostEvents. The hooks unsubscribe on cleanup.
   useAppEvents('chat_chunk', (payload) => adapter.handleFrame('chat_chunk', payload));
   useAppEvents('chat_done', (payload) => adapter.handleFrame('chat_done', payload));
@@ -56,7 +59,8 @@ export default function DraftCanvasTab(): ReactElement {
     <DraftCanvasPanel
       adapter={adapter}
       active={info.active}
-      openHint={OPEN_HINT}
+      openHint={openHintFor(locale)}
+      locale={locale}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import type { DraftSessionController, DraftState, NoticeLevel, StageResult } from '@draft-canvas/core';
+import { useI18n } from './i18n';
 import { bannerStyle, styles } from './styles';
 
 export const LABEL_ADD = 'Add changes to my message';
@@ -14,10 +15,18 @@ export type StageButtonState = { label: string; enabled: boolean };
  * (the new changelog is appended and the last one wins). A `staged` draft is already in the message.
  */
 export function stageButtonState(drafts: readonly DraftState[]): StageButtonState {
-  if (drafts.some((d) => d.status === 'dirty')) return { label: LABEL_ADD, enabled: true };
-  if (drafts.some((d) => d.status === 'staged-stale')) return { label: LABEL_UPDATE, enabled: true };
-  if (drafts.some((d) => d.status === 'staged')) return { label: LABEL_ALREADY, enabled: false };
-  return { label: LABEL_ADD, enabled: false };
+  const { kind, enabled } = stageButtonKind(drafts);
+  return { label: kind === 'update' ? LABEL_UPDATE : kind === 'already' ? LABEL_ALREADY : LABEL_ADD, enabled };
+}
+
+type StageButtonKind = 'add' | 'update' | 'already';
+
+/** The decision behind `stageButtonState`, without the English label, so the panel can translate it. */
+function stageButtonKind(drafts: readonly DraftState[]): { kind: StageButtonKind; enabled: boolean } {
+  if (drafts.some((d) => d.status === 'dirty')) return { kind: 'add', enabled: true };
+  if (drafts.some((d) => d.status === 'staged-stale')) return { kind: 'update', enabled: true };
+  if (drafts.some((d) => d.status === 'staged')) return { kind: 'already', enabled: false };
+  return { kind: 'add', enabled: false };
 }
 
 function resultLevel(result: StageResult): NoticeLevel {
@@ -44,6 +53,7 @@ export function StagingBar({
   showingChanges,
   onToggleShowChanges,
 }: StagingBarProps): ReactElement {
+  const { t, msg } = useI18n();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<StageResult | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -56,7 +66,7 @@ export function StagingBar({
     }
     if (selectedStatus === 'clean') setConfirmingDiscard(false);
   }, [selectedStatus]);
-  const stage = stageButtonState(drafts);
+  const stage = stageButtonKind(drafts);
   const hasChanges = selected.workingCopy !== undefined;
   const canReview = selected.versions.length >= 2 && selected.review === undefined;
 
@@ -71,7 +81,7 @@ export function StagingBar({
           status: 'error',
           stagedDraftIds: [],
           blockedDraftIds: [],
-          message: err instanceof Error ? err.message : 'Could not add the changes to your message.',
+          message: err instanceof Error ? err.message : t('stage.addFailed'),
         }),
       )
       .finally(() => setBusy(false));
@@ -81,18 +91,17 @@ export function StagingBar({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="staging-bar">
       {selected.status === 'staged-stale' ? (
         <div style={bannerStyle('warning')} role="alert">
-          Your message already contains an older copy of these changes. The button adds the current changes after it,
-          and the agent uses the last one. This panel cannot remove text from your message.
+          {t('stage.staleCopy')}
         </div>
       ) : null}
       {selected.changelogError !== undefined ? (
         <div style={bannerStyle('warning')} role="alert">
-          {selected.changelogError.message}
+          {msg(selected.changelogError.message)}
         </div>
       ) : null}
       {selected.status === 'sent' ? (
         <div style={bannerStyle('info')} role="status">
-          Your changes were sent. They stay here until the agent replies with a new version.
+          {t('stage.sent')}
         </div>
       ) : null}
 
@@ -103,27 +112,27 @@ export function StagingBar({
           disabled={!stage.enabled || busy}
           onClick={onStage}
         >
-          {stage.label}
+          {t(stage.kind === 'update' ? 'stage.update' : stage.kind === 'already' ? 'stage.already' : 'stage.add')}
         </button>
         {hasChanges ? (
           <button type="button" style={styles.button} onClick={onToggleShowChanges}>
-            {showingChanges ? 'Hide my changes' : 'Show my changes'}
+            {showingChanges ? t('stage.hideChanges') : t('stage.showChanges')}
           </button>
         ) : null}
         {canReview ? (
           <button type="button" style={styles.button} onClick={() => controller.openReview(selected.draftId)}>
-            Review changes
+            {t('stage.review')}
           </button>
         ) : null}
         <span style={styles.spacer} />
         {hasChanges && !confirmingDiscard ? (
           <button type="button" style={styles.button} onClick={() => setConfirmingDiscard(true)}>
-            Discard changes
+            {t('stage.discard')}
           </button>
         ) : null}
         {hasChanges && confirmingDiscard ? (
           <>
-            <span style={styles.muted}>Discard your unsent changes?</span>
+            <span style={styles.muted}>{t('stage.discardConfirm')}</span>
             <button
               type="button"
               style={styles.button}
@@ -133,10 +142,10 @@ export function StagingBar({
                 controller.discardChanges(selected.draftId);
               }}
             >
-              Yes, discard
+              {t('stage.discardYes')}
             </button>
             <button type="button" style={styles.button} onClick={() => setConfirmingDiscard(false)}>
-              Keep
+              {t('stage.keep')}
             </button>
           </>
         ) : null}
@@ -144,7 +153,7 @@ export function StagingBar({
 
       {result !== null ? (
         <div style={bannerStyle(resultLevel(result))} role={result.status === 'staged' ? 'status' : 'alert'}>
-          {result.message}
+          {msg(result.message)}
         </div>
       ) : null}
     </div>
