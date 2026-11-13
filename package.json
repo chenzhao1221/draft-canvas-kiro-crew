@@ -1,0 +1,21 @@
+{
+  "name": "draft-canvas",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Draft Canvas: edit assistant drafts in a side panel and send the changes with your next message.",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/ui",
+    "packages/hosts/kiro-crew"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b",
+    "test": "npm run test --workspaces --if-present",
+    "build": "tsc -b"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
