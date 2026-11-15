@@ -56,7 +56,7 @@ Rules:
 | `draft` | `lang` | no | `markdown` (default), `text`, or a code language name. |
 | `draft-changelog` | `from` | yes | Decimal integer ≥ 1: plugin version number `n` of the base. |
 | `draft-changelog` | `to` | yes | `from + 1`. Advisory. |
-| `draft-rewrite` | `rev` | yes | Decimal integer ≥ 1: plugin version number `n` the coordinates refer to. |
+| `draft-rewrite` | `rev` | yes | Decimal integer ≥ 1: plugin version number `n` the coordinates refer to. In a message that also carries a `draft-changelog` for the same id, `rev` may equal that changelog's `to`: the coordinates then refer to the text after the changelog is applied (from 0.1.7). |
 | `draft-rewrite` | `start_line`, `end_line`, `start_offset`, `end_offset` | yes | Decimal integers, see section 3. |
 
 `rev` on a `draft` fence is the model's hint. `rev` on a `draft-rewrite` fence and `from`/`to` on a `draft-changelog` fence are plugin version numbers.

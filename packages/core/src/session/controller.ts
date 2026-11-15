@@ -26,6 +26,7 @@ import {
 import { computeHunks, resolveReview, type HunkDecision, type ReviewState } from '../review';
 import {
   isValidRange,
+  locateQuote,
   mapWorkingRangeToBase,
   toRewriteRequest,
   type SelectionRange,
@@ -43,6 +44,8 @@ import { systemClock, type Clock } from './clock';
 import { MemoryWorkingCopyStorage } from './memory-storage';
 import type {
   ConnectionState,
+  DraftComment,
+  DraftSendResult,
   DraftState,
   Notice,
   NoticeCode,
@@ -91,6 +94,8 @@ const MAX_RETRY_DELAY_MS = 10_000;
 
 const OVERLAP_MESSAGE =
   'This selection includes unsent edits. Add your changes to your message and send it, or discard them, then try again.';
+
+const COMMENT_MOVED_MESSAGE = 'A comment points at text that has changed. Remove it and add it again.';
 
 function isHostAdapterError(err: unknown): err is HostAdapterError {
   if (err instanceof HostAdapterError) return true;
@@ -502,6 +507,147 @@ export class DraftSessionController {
       if (this.session?.sessionId === session.sessionId) this.addNotice('error', errorCode(err), message, input.draftId);
       return { status: 'error', message };
     }
+  }
+
+  // ------------------------------------------------------------------ review
+
+  /**
+   * The one "send to the agent" action: every draft's unsent edits (as `draft-changelog` fences) and every
+   * comment (as `draft-rewrite` fences) go out in ONE user message. A comment on a draft that has edits
+   * refers to the edited text: its `rev` is the changelog's `to`, so the agent applies the edits first and
+   * then the comments. Sent with `sendNow` when the host has it, otherwise put in the composer.
+   */
+  async sendAll(input: { comments: readonly DraftComment[] }): Promise<DraftSendResult> {
+    const session = this.session;
+    const fail = (status: DraftSendResult['status'], message: string, commentIndex?: number): DraftSendResult => ({
+      status,
+      message,
+      draftIds: [],
+      ...(commentIndex !== undefined ? { commentIndex } : {}),
+    });
+    if (session === null) return fail('no_session', 'No active chat.');
+    if (this.staging) return fail('busy', 'Already adding changes to your message.');
+    const caps = this.adapter.capabilities;
+    const send = caps.canSendNow === true;
+    if (!send && !caps.canAppendToComposer && !caps.canRewritePersistedUserMessage) {
+      return fail('unavailable', 'The chat host does not support this action.');
+    }
+
+    // 1. Edits. Every draft with a working copy whose changelog can be built, sent or not: repeating an
+    //    already sent changelog is harmless (the last one per id wins) and keeps this message complete.
+    const changelogs = new Map<string, { text: string; hash: string; to: number }>();
+    const commented = new Set(input.comments.map((c) => c.draftId));
+    for (const id of this.store.order) {
+      const state = this.evaluate(id);
+      if (state.wc === undefined) continue;
+      if (state.stale !== null) {
+        // A stale draft cannot be sent; it only blocks the send when a comment points into it.
+        if (commented.has(id)) {
+          return fail('stale_base', 'Your changes are based on an older version. Review or discard them first.');
+        }
+        continue;
+      }
+      if (state.current.kind === 'error') {
+        this.addNotice('warning', state.current.error.error === 'marker_conflict' ? 'marker_conflict' : 'host_error', state.current.error.message, id);
+        return fail('blocked', 'No changelog could be built.');
+      }
+      if (state.current.kind === 'ok') {
+        changelogs.set(id, { text: state.current.text, hash: state.current.hash, to: state.current.fence.to });
+      }
+    }
+
+    // 2. Comments, in the coordinates of the text the user sees.
+    const rewrites: string[] = [];
+    const pendingRevs = new Map<string, number>();
+    for (const [index, comment] of input.comments.entries()) {
+      const latest = getLatestVersion(this.store, comment.draftId);
+      if (latest === undefined) return fail('comment_moved', COMMENT_MOVED_MESSAGE, index);
+      const wc = this.workingCopies.get(comment.draftId);
+      const text = wc?.text ?? latest.body;
+      const range = locateQuote(text, comment.quote, comment.range);
+      if (range === null) return fail('comment_moved', COMMENT_MOVED_MESSAGE, index);
+      const changelog = changelogs.get(comment.draftId);
+      const built = toRewriteRequest({
+        id: comment.draftId,
+        rev: changelog?.to ?? latest.n,
+        body: text,
+        range,
+        instruction: comment.instruction,
+      });
+      if (!built.ok) {
+        return built.error === 'empty_instruction'
+          ? fail('empty_instruction', built.message, index)
+          : fail('comment_moved', COMMENT_MOVED_MESSAGE, index);
+      }
+      rewrites.push(formatRewriteMessage(built.request));
+      pendingRevs.set(comment.draftId, latest.n);
+    }
+
+    if (changelogs.size === 0 && rewrites.length === 0) {
+      return fail('nothing_to_send', 'Nothing to send. Edit the draft or add a comment first.');
+    }
+
+    // Edits first, then the comments that may point into the edited text.
+    const text = joinFences([...[...changelogs.values()].map((c) => c.text), ...rewrites]);
+    const limit = send ? caps.maxSendBytes : caps.maxInjectBytes;
+    if (limit !== undefined && utf8ByteLength(text) > limit) {
+      const message = 'Too large to send.';
+      this.addNotice('warning', 'too_large', message);
+      return fail('too_large', message);
+    }
+
+    const draftIds = [...new Set([...changelogs.keys(), ...pendingRevs.keys()])];
+    // Record pending rewrites before the send, as sendRewrite does: an echo may arrive during the call.
+    const previous = new Map<string, PendingRewrite | undefined>();
+    const own = new Map<string, PendingRewrite>();
+    for (const [id, rev] of pendingRevs) {
+      previous.set(id, this.pendingRewrites.get(id));
+      const entry: PendingRewrite = { rev, sentAt: this.nowIso(), confirmed: false };
+      own.set(id, entry);
+      this.pendingRewrites.set(id, entry);
+    }
+
+    this.staging = true;
+    let injected: InjectResult | undefined;
+    try {
+      if (send) await this.withRetry(() => this.adapter.sendNow(session.sessionId, text));
+      else injected = await this.withRetry(() => this.adapter.injectNextTurn(session.sessionId, text));
+    } catch (err) {
+      for (const [id, entry] of own) {
+        if (this.pendingRewrites.get(id) !== entry) continue;
+        const before = previous.get(id);
+        if (before !== undefined) this.pendingRewrites.set(id, before);
+        else this.pendingRewrites.delete(id);
+      }
+      const message = errorMessage(err);
+      if (this.session?.sessionId === session.sessionId) this.addNotice('error', errorCode(err), message);
+      return { status: 'error', message, draftIds: [] };
+    } finally {
+      this.staging = false;
+    }
+
+    if (this.session?.sessionId === session.sessionId) {
+      if (injected !== undefined) this.fidelity = injected.fidelity;
+      for (const [id, changelog] of changelogs) {
+        const wc = this.workingCopies.get(id);
+        if (wc === undefined) continue;
+        const delivered = send || injected?.requiresUserSend === false;
+        this.workingCopies.set(id, {
+          ...wc,
+          stagedHash: changelog.hash,
+          ...(delivered ? { sentHash: changelog.hash } : {}),
+        });
+        this.scheduleSave(id);
+      }
+      this.publish();
+    }
+    return send
+      ? { status: 'sent', message: 'Sent to the chat.', draftIds }
+      : {
+          status: 'queued_in_composer',
+          message: injected?.detail ?? 'Added to your message. Send it in the chat when ready.',
+          draftIds,
+        };
   }
 
   // ------------------------------------------------------------------ review
@@ -954,10 +1100,13 @@ export class DraftSessionController {
       const latest = getLatestVersion(this.store, request.id);
       if (latest === undefined) continue;
       const pending = this.pendingRewrites.get(request.id);
+      // A rewrite sent with a changelog names the changelog's `to` (latest + 1). The answer is a new version
+      // after `latest`, so the pending entry must count from `latest`.
+      const rev = Math.min(request.rev, latest.n);
       this.pendingRewrites.set(
         request.id,
         pending === undefined
-          ? { rev: request.rev, sentAt: this.nowIso(), confirmed: true }
+          ? { rev, sentAt: this.nowIso(), confirmed: true }
           : { ...pending, confirmed: true },
       );
     }

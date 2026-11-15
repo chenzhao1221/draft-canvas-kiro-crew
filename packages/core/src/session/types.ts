@@ -138,3 +138,36 @@ export interface RewriteResult {
   status: RewriteStatus;
   message: string;
 }
+
+/** A comment the user attached to a passage, waiting for the one combined send. */
+export interface DraftComment {
+  draftId: string;
+  /** Range in the editor text (the working copy if one exists) when the comment was added. */
+  range: { startLine: number; startOffset: number; endLine: number; endOffset: number };
+  /** The text the range covered then; used to find the passage again after later edits. */
+  quote: string;
+  instruction: string;
+}
+
+export type DraftSendStatus =
+  | 'sent'
+  | 'queued_in_composer'
+  | 'nothing_to_send'
+  | 'blocked' // a changelog cannot be expressed (marker line)
+  | 'stale_base'
+  | 'comment_moved' // the commented text was edited away
+  | 'empty_instruction'
+  | 'too_large'
+  | 'unavailable'
+  | 'busy'
+  | 'no_session'
+  | 'error';
+
+export interface DraftSendResult {
+  status: DraftSendStatus;
+  message: string;
+  /** Drafts whose edits or comments went out. */
+  draftIds: string[];
+  /** For `comment_moved` and `empty_instruction`: index of the comment at fault. */
+  commentIndex?: number;
+}

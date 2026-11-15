@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
-import type { DraftSessionController, DraftState, HostAdapter, SelectionRange, SessionSnapshot } from '@draft-canvas/core';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
+import type { DraftComment, DraftSessionController, DraftState, HostAdapter, SelectionRange, SessionSnapshot } from '@draft-canvas/core';
 import { NoticeList, StatusBanners } from './Banners';
 import { DraftEditor } from './DraftEditor';
 import { I18nContext, createI18n, parseLocale, resolveLocale, useI18n, type Locale, type MessageKey } from './i18n';
 import { MergeCompare } from './MergeCompare';
 import { ReviewView } from './ReviewView';
-import { RewritePopover } from './RewritePopover';
+import { CommentPopover } from './CommentPopover';
 import { StagingBar } from './StagingBar';
 import { bannerStyle, styles } from './styles';
 import {
@@ -186,10 +186,26 @@ interface DraftBodyProps {
   setView: (patch: Partial<DraftView>) => void;
   selection: SelectionRange | null;
   onSelectionChange: (range: SelectionRange | null) => void;
+  comments: readonly DraftComment[];
+  onAddComment: (comment: DraftComment) => void;
+  onRemoveComment: (index: number) => void;
+  onSent: () => void;
 }
 
 /** Header, pager and the main area (editor, preview, compare or review) of the selected draft. */
-function DraftBody({ controller, snapshot, draft, view, setView, selection, onSelectionChange }: DraftBodyProps): ReactElement {
+function DraftBody({
+  controller,
+  snapshot,
+  draft,
+  view,
+  setView,
+  selection,
+  onSelectionChange,
+  comments,
+  onAddComment,
+  onRemoveComment,
+  onSent,
+}: DraftBodyProps): ReactElement {
   const { t } = useI18n();
   const total = draft.versions.length;
   const latest = draft.versions[total - 1];
@@ -408,7 +424,7 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
       {staleBanner}
       {main}
       {showSelection && selection !== null ? (
-        <RewritePopover controller={controller} draft={draft} range={selection} mode={snapshot.rewrite} />
+        <CommentPopover draft={draft} range={selection} mode={snapshot.rewrite} onAdd={onAddComment} />
       ) : null}
       {latest !== undefined && draft.review === undefined ? (
         <StagingBar
@@ -417,6 +433,9 @@ function DraftBody({ controller, snapshot, draft, view, setView, selection, onSe
           selected={draft}
           showingChanges={view.showChanges}
           onToggleShowChanges={() => setView({ showChanges: !view.showChanges, compare: null })}
+          comments={comments}
+          onRemoveComment={onRemoveComment}
+          onSent={onSent}
         />
       ) : null}
     </>
@@ -451,6 +470,15 @@ export function DraftCanvasPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, DraftView>>({});
   const [selection, setSelection] = useState<SelectionRange | null>(null);
+  const [comments, setComments] = useState<DraftComment[]>([]);
+  const addComment = useCallback((comment: DraftComment) => setComments((all) => [...all, comment]), []);
+  const removeComment = useCallback((index: number) => setComments((all) => all.filter((_, i) => i !== index)), []);
+  const clearComments = useCallback(() => setComments([]), []);
+  // Comments belong to one chat's drafts.
+  const sessionKey = snapshot?.session?.sessionId ?? null;
+  useEffect(() => {
+    setComments([]);
+  }, [sessionKey]);
   // The user's explicit choice; it wins until they change it.
   const [chosen, setChosen] = useState<Locale | null>(() => parseLocale(storedLocale));
   const i18n = useMemo(
@@ -623,6 +651,10 @@ export function DraftCanvasPanel({
             setView={setView}
             selection={selection}
             onSelectionChange={onSelectionChange}
+            comments={comments}
+            onAddComment={addComment}
+            onRemoveComment={removeComment}
+            onSent={clearComments}
           />
         )}
 

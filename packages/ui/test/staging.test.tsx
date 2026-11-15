@@ -43,8 +43,8 @@ describe('stageButtonState', () => {
   });
 });
 
-function stageButton(): HTMLButtonElement {
-  return screen.getByRole('button', { name: /Add changes to my message|Update changes in my message|Already in your message/ });
+function sendButton(): HTMLButtonElement {
+  return screen.getByTestId('send-button') as HTMLButtonElement;
 }
 
 async function renderPanelWithDraft(): Promise<UiFakeHost> {
@@ -56,52 +56,40 @@ async function renderPanelWithDraft(): Promise<UiFakeHost> {
   return host;
 }
 
-describe('panel staging', () => {
-  it('is disabled with no edits, adds on click, then reports the changes are in the message', async () => {
+describe('panel send button', () => {
+  it('is disabled with no edits, sends the edits on click, then says they were sent', async () => {
     const host = await renderPanelWithDraft();
-    expect(stageButton().textContent).toBe(LABEL_ADD);
-    expect(stageButton().disabled).toBe(true);
+    expect(sendButton().disabled).toBe(true);
 
     act(() => {
       appendText(editorView(), '\nA line I added.');
     });
-    await waitFor(() => expect(stageButton().disabled).toBe(false));
-    expect(stageButton().textContent).toBe(LABEL_ADD);
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
 
     act(() => {
-      fireEvent.click(stageButton());
+      fireEvent.click(sendButton());
     });
-    await waitFor(() => expect(host.injected).toHaveLength(1));
-    expect(host.injected[0]).toContain('```draft-changelog id="d1"');
-    await waitFor(() => expect(stageButton().textContent).toBe(LABEL_ALREADY));
-    expect(stageButton().disabled).toBe(true);
+    await waitFor(() => expect(host.sent).toHaveLength(1));
+    expect(host.sent[0]).toContain('```draft-changelog id="d1"');
+    expect(host.injected).toHaveLength(0);
+    await waitFor(() => expect(screen.getByTestId('status-badge').textContent).toBe('Sent, waiting for a new version'));
+    expect(sendButton().disabled).toBe(true);
   });
 
-  it('offers Update after the draft is edited again, and stages the newer changelog last', async () => {
-    const host = await renderPanelWithDraft();
-    act(() => {
-      appendText(editorView(), '\nFirst edit.');
+  it('puts the message in the composer when the host cannot send now', async () => {
+    const host = new UiFakeHost({
+      messages: [assistantMessage('a1', draftReply('d1', 'First line.'))],
+      capabilities: { canSendNow: false },
     });
+    render(<DraftCanvasPanel adapter={host} />);
+    await waitFor(() => expect(screen.getByTestId('draft-editor')).toBeDefined());
     act(() => {
-      fireEvent.click(stageButton());
+      appendText(editorView(), '\nMore.');
     });
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+    fireEvent.click(sendButton());
     await waitFor(() => expect(host.injected).toHaveLength(1));
-
-    act(() => {
-      appendText(editorView(), '\nSecond edit.');
-    });
-    await waitFor(() => expect(stageButton().textContent).toBe(LABEL_UPDATE));
-    expect(stageButton().disabled).toBe(false);
-    expect(screen.getAllByRole('alert').map((node) => node.textContent).join('\n')).toContain(
-      'older copy of these changes',
-    );
-
-    act(() => {
-      fireEvent.click(stageButton());
-    });
-    await waitFor(() => expect(host.injected).toHaveLength(2));
-    expect(host.injected[1]).toContain('Second edit.');
-    await waitFor(() => expect(stageButton().textContent).toBe(LABEL_ALREADY));
+    expect(host.sent).toHaveLength(0);
   });
 
   it('discards the working copy after confirmation, back to clean', async () => {
@@ -109,13 +97,13 @@ describe('panel staging', () => {
     act(() => {
       appendText(editorView(), '\nThrowaway.');
     });
-    await waitFor(() => expect(stageButton().disabled).toBe(false));
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, discard' }));
 
-    await waitFor(() => expect(stageButton().textContent).toBe(LABEL_ADD));
-    expect(stageButton().disabled).toBe(true);
+    await waitFor(() => expect(sendButton().disabled).toBe(true));
+    expect(host.sent).toHaveLength(0);
     expect(host.injected).toHaveLength(0);
   });
 });

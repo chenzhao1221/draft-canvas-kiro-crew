@@ -50,3 +50,38 @@ export function extractSelection(text: string, range: SelectionRange): string | 
   parts.push(last.slice(0, codePointToUtf16(last, range.endOffset)));
   return parts.join('\n');
 }
+
+/** The range covering `text[from, to)` (UTF-16 indexes into `text`, which uses `\n` line endings). */
+function rangeFromIndexes(text: string, from: number, to: number): SelectionRange {
+  const at = (index: number): { line: number; offset: number } => {
+    const before = text.slice(0, index);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const line = before.split('\n').length;
+    return { line, offset: codePointLength(text.slice(lineStart, index)) };
+  };
+  const start = at(from);
+  const end = at(to);
+  return { startLine: start.line, startOffset: start.offset, endLine: end.line, endOffset: end.offset };
+}
+
+/**
+ * Finds where `quote` is in `text` now. If `hint` still covers exactly `quote`, it is returned as is.
+ * Otherwise the occurrence of `quote` nearest to the hint's old start line is used. `null` when `quote`
+ * no longer appears (the user edited the commented text itself).
+ */
+export function locateQuote(text: string, quote: string, hint: SelectionRange): SelectionRange | null {
+  const normalized = normalizeEol(text);
+  if (quote === '') return null;
+  if (extractSelection(normalized, hint) === quote) return hint;
+  let best: SelectionRange | null = null;
+  let bestDistance = Infinity;
+  for (let index = normalized.indexOf(quote); index !== -1; index = normalized.indexOf(quote, index + 1)) {
+    const range = rangeFromIndexes(normalized, index, index + quote.length);
+    const distance = Math.abs(range.startLine - hint.startLine);
+    if (distance < bestDistance) {
+      best = range;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}

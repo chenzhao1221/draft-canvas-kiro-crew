@@ -136,6 +136,13 @@ const en = {
   'rewrite.addToMessage': 'Add to my message',
   'rewrite.send': 'Send',
   'rewrite.sendFailed': 'Could not send the rewrite request.',
+  'comment.title': 'Comment on the selection',
+  'comment.add': 'Add comment',
+  'comment.added': 'Comment added. It goes out with your edits when you press "Send to the agent".',
+  'comment.list': 'Comments to send ({n})',
+  'comment.remove': 'Remove comment',
+  'send.button': 'Send to the agent',
+  'send.failed': 'Could not send.',
 
   // Review
   'review.agentVersion': 'Agent version',
@@ -185,6 +192,9 @@ const en = {
     'The line "{line}" would appear in the {section} part of the changelog and cannot be expressed there. Change that line (for example, write a Setext underline with a different number of "=" characters, or use a "#" heading) and try again.',
   'core.yourChanges': 'Your changes',
   'core.versionN': 'Version {n}',
+  'core.commentMoved': 'A comment points at text that has changed. Remove it and add it again.',
+  'core.nothingToSend': 'Nothing to send. Edit the draft or add a comment first.',
+  'core.sentToChat': 'Sent to the chat.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -288,6 +298,13 @@ const zhCN: Record<MessageKey, string> = {
   'rewrite.addToMessage': '加入我的消息',
   'rewrite.send': '发送',
   'rewrite.sendFailed': '无法发送改写请求。',
+  'comment.title': '对选中的文字提意见',
+  'comment.add': '添加意见',
+  'comment.added': '已添加。点「发给 AI」时，会和你的修改一起发出。',
+  'comment.list': '待发的意见（{n} 条）',
+  'comment.remove': '删除这条意见',
+  'send.button': '发给 AI',
+  'send.failed': '发送失败。',
 
   'review.agentVersion': '智能体的版本',
   'review.yourText': '你的文字',
@@ -333,6 +350,9 @@ const zhCN: Record<MessageKey, string> = {
     '这一行“{line}”会出现在修改记录的 {section} 部分，但无法在那里表示。请修改这一行（例如，让 Setext 下划线的“=”数量不同，或改用“#”标题），然后再试一次。',
   'core.yourChanges': '你的修改',
   'core.versionN': '第 {n} 版',
+  'core.commentMoved': '有一条意见对应的文字已经被改掉了。请删掉这条意见，重新添加。',
+  'core.nothingToSend': '没有可发送的内容。请先修改草稿或添加意见。',
+  'core.sentToChat': '已发送到对话。',
 };
 
 const TABLES: Record<Locale, Record<MessageKey, string>> = { en, 'zh-CN': zhCN };

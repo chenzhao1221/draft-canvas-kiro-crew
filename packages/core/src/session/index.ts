@@ -6,6 +6,9 @@ export { MemoryWorkingCopyStorage } from './memory-storage';
 export type {
   ConnectionState,
   DraftState,
+  DraftComment,
+  DraftSendResult,
+  DraftSendStatus,
   Notice,
   NoticeCode,
   NoticeLevel,

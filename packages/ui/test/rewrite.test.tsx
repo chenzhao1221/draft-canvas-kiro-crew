@@ -1,11 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ReactElement } from 'react';
-import { DraftSessionController, type DraftState, type RewriteMode, type SelectionRange } from '@draft-canvas/core';
+import { DraftSessionController, type DraftComment, type DraftState, type SelectionRange } from '@draft-canvas/core';
 import { DraftCanvasPanel } from '../src/index';
-// RewritePopover is not part of the package's public API; the test uses the component module directly.
-import { RewritePopover } from '../src/RewritePopover';
-import { assistantMessage, editorView, selectRange } from './support/dom';
+// CommentPopover is not part of the package's public API; the test uses the component module directly.
+import { CommentPopover } from '../src/CommentPopover';
+import { appendText, assistantMessage, editorView, selectRange } from './support/dom';
 import { UiFakeHost, draftReply } from './support/fake-host';
 
 afterEach(cleanup);
@@ -25,126 +24,145 @@ function draftOf(controller: DraftSessionController): DraftState {
   return draft;
 }
 
-function hunkRange(): SelectionRange {
-  return { startLine: 2, startOffset: 0, endLine: 2, endOffset: 8 };
-}
+const LINE_TWO: SelectionRange = { startLine: 2, startOffset: 0, endLine: 2, endOffset: 8 };
 
-/**
- * Rewrite gating (REQ-12.1-12.8): the popover only exists when the host can rewrite, it refuses an empty
- * instruction, it refuses a selection that includes unsent edits, and it is only offered on the latest
- * version of the draft.
- */
-describe('RewritePopover', () => {
-  it('renders nothing when the host cannot send a rewrite', async () => {
+describe('CommentPopover', () => {
+  it('renders nothing when the host cannot send', async () => {
     const { controller } = await makeController();
-    const mode: RewriteMode = 'unavailable';
     const { container } = render(
-      <RewritePopover controller={controller} draft={draftOf(controller)} range={hunkRange()} mode={mode} />,
+      <CommentPopover draft={draftOf(controller)} range={LINE_TWO} mode="unavailable" onAdd={() => undefined} />,
     );
     expect(container.innerHTML).toBe('');
   });
 
-  it('disables the send button until the instruction is not just whitespace', async () => {
-    const { controller } = await makeController();
-    render(<RewritePopover controller={controller} draft={draftOf(controller)} range={hunkRange()} mode="send" />);
-
-    const send = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
-
-    const input = screen.getByLabelText('Rewrite instruction') as HTMLTextAreaElement;
-    fireEvent.change(input, { target: { value: '   ' } });
-    expect(send.disabled).toBe(true);
-
-    fireEvent.change(input, { target: { value: 'Make it shorter.' } });
-    expect(send.disabled).toBe(false);
-  });
-
-  it('sends a draft-rewrite message for the latest version', async () => {
+  it('adds a comment with the selected text and sends nothing', async () => {
     const { host, controller } = await makeController();
-    render(<RewritePopover controller={controller} draft={draftOf(controller)} range={hunkRange()} mode="send" />);
+    const added: DraftComment[] = [];
+    render(<CommentPopover draft={draftOf(controller)} range={LINE_TWO} mode="send" onAdd={(c) => added.push(c)} />);
 
+    const add = screen.getByRole('button', { name: 'Add comment' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: '   ' } });
+    expect(add.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Make it shorter.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(add);
 
-    await waitFor(() => expect(host.sent).toHaveLength(1));
-    const sent = host.sent[0] ?? '';
-    expect(sent.startsWith('```draft-rewrite id="d1" rev="1" start_line="2"')).toBe(true);
-    expect(sent).toContain('\n\nMake it shorter.');
-    expect(draftOf(controller).pendingRewrite?.rev).toBe(1);
+    expect(added).toEqual([{ draftId: 'd1', range: LINE_TWO, quote: 'Line two', instruction: 'Make it shorter.' }]);
+    expect(host.sent).toHaveLength(0);
+    expect(host.injected).toHaveLength(0);
   });
 
-  it('refuses a selection that includes unsent edits', async () => {
+  it('accepts a selection inside the user\'s own unsent edits', async () => {
     const { controller } = await makeController();
     controller.edit('d1', 'Line one changed.\nLine two.\nLine three.');
-    const draft = draftOf(controller);
-
+    const added: DraftComment[] = [];
     render(
-      <RewritePopover
-        controller={controller}
-        draft={draft}
-        range={{ startLine: 1, startOffset: 0, endLine: 1, endOffset: 4 }}
+      <CommentPopover
+        draft={draftOf(controller)}
+        range={{ startLine: 1, startOffset: 9, endLine: 1, endOffset: 16 }}
         mode="send"
+        onAdd={(c) => added.push(c)}
       />,
     );
-
-    expect(screen.getAllByRole('alert').map((node) => node.textContent).join('\n')).toContain(
-      'This selection includes unsent edits',
-    );
-    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('allows a selection outside the edited lines', async () => {
-    const { controller } = await makeController();
-    controller.edit('d1', 'Line one changed.\nLine two.\nLine three.');
-
-    render(
-      <RewritePopover controller={controller} draft={draftOf(controller)} range={hunkRange()} mode="send" />,
-    );
-
-    expect(screen.queryByText(/This selection includes unsent edits/)).toBeNull();
-    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Soften it.' } });
-    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false);
-  });
-
-  it('puts the request in the composer when the host cannot send now', async () => {
-    const host = new UiFakeHost({
-      messages: [assistantMessage('a1', draftReply('d1', BODY))],
-      capabilities: { canSendNow: false },
-    });
-    const controller = new DraftSessionController({ adapter: host });
-    await controller.start();
-
-    render(<RewritePopover controller={controller} draft={draftOf(controller)} range={hunkRange()} mode="compose" />);
-    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Tighten it.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add to my message' }));
-
-    await waitFor(() => expect(host.injected).toHaveLength(1));
-    expect(host.injected[0]).toContain('```draft-rewrite id="d1"');
-    expect(host.sent).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Another word.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    expect(added[0]?.quote).toBe('changed');
   });
 });
 
-describe('panel rewrite gating', () => {
-  function panelFor(host: UiFakeHost): ReactElement {
-    return <DraftCanvasPanel adapter={host} />;
+describe('panel: one send for edits and comments', () => {
+  async function renderPanel(): Promise<UiFakeHost> {
+    const host = new UiFakeHost({ messages: [assistantMessage('a1', draftReply('d1', BODY))] });
+    render(<DraftCanvasPanel adapter={host} />);
+    await waitFor(() => expect(screen.getByTestId('draft-editor')).toBeDefined());
+    return host;
   }
 
-  it('shows the popover for a selection in the latest version and hides it on an older version', async () => {
+  function sendButton(): HTMLButtonElement {
+    return screen.getByTestId('send-button') as HTMLButtonElement;
+  }
+
+  it('has a single send button and no separate staging or rewrite send', async () => {
+    await renderPanel();
+    expect(sendButton().textContent).toBe('Send to the agent');
+    expect(sendButton().disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Add changes to my message|^Send$/ })).toBeNull();
+  });
+
+  it('sends the edits first and a comment on the edited text in the same message', async () => {
+    const host = await renderPanel();
+    act(() => {
+      appendText(editorView(), '\nMy new line.');
+    });
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+
+    // Select "My new line" (line 4), which exists only in the user's edits.
+    act(() => {
+      const doc = editorView().state.doc.toString();
+      const from = doc.indexOf('My new line');
+      selectRange(editorView(), from, from + 'My new line'.length);
+    });
+    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
+    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Say it warmer.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    await waitFor(() => expect(screen.getByTestId('comment-list').textContent).toContain('Say it warmer.'));
+
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(host.sent).toHaveLength(1));
+    const sent = host.sent[0] ?? '';
+    const changelogAt = sent.indexOf('```draft-changelog id="d1" from="1" to="2"');
+    const rewriteAt = sent.indexOf('```draft-rewrite id="d1" rev="2" start_line="4"');
+    expect(changelogAt).toBe(0);
+    expect(rewriteAt).toBeGreaterThan(changelogAt);
+    expect(sent).toContain('My new line');
+    expect(sent.trimEnd().endsWith('Say it warmer.')).toBe(true);
+    expect(host.injected).toHaveLength(0);
+    await waitFor(() => expect(screen.queryByTestId('comment-list')).toBeNull());
+  });
+
+  it('sends a comment alone when there are no edits', async () => {
+    const host = await renderPanel();
+    act(() => {
+      selectRange(editorView(), 10, 18);
+    });
+    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
+    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Shorter.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(host.sent).toHaveLength(1));
+    expect(host.sent[0]?.startsWith('```draft-rewrite id="d1" rev="1" start_line="2"')).toBe(true);
+  });
+
+  it('removes a comment from the list', async () => {
+    await renderPanel();
+    act(() => {
+      selectRange(editorView(), 0, 4);
+    });
+    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
+    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Drop it.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    await waitFor(() => expect(screen.getByTestId('comment-list')).toBeDefined());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove comment' }));
+    await waitFor(() => expect(screen.queryByTestId('comment-list')).toBeNull());
+    expect(sendButton().disabled).toBe(true);
+  });
+
+  it('hides the comment box on an older version', async () => {
     const host = new UiFakeHost({
       messages: [
         assistantMessage('a1', draftReply('d1', BODY)),
         assistantMessage('a2', draftReply('d1', `${BODY}\nLine four.`)),
       ],
     });
-    render(panelFor(host));
-    await waitFor(() => expect(screen.getByTestId('draft-editor')).toBeDefined());
+    render(<DraftCanvasPanel adapter={host} />);
     await waitFor(() => expect(screen.getByText('v2 of 2')).toBeDefined());
-
-    selectRange(editorView(), 0, 4);
-    await waitFor(() => expect(screen.getByTestId('rewrite-popover')).toBeDefined());
-
+    act(() => {
+      selectRange(editorView(), 0, 4);
+    });
+    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
     fireEvent.click(screen.getByRole('button', { name: 'Previous version' }));
     await waitFor(() => expect(screen.getByText('v1 of 2')).toBeDefined());
-    expect(screen.queryByTestId('rewrite-popover')).toBeNull();
+    expect(screen.queryByTestId('comment-popover')).toBeNull();
   });
 });

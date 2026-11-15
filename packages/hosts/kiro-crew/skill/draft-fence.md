@@ -66,6 +66,15 @@ Make this more casual.
 
 Rewrite only the selected passage as the instruction says. Reply with a full `draft` block of the whole updated document, with the same `id`. Lines count from 1. Offsets count Unicode code points from the start of the line, and the end offset is not included.
 
+## When one message has edits and comments
+
+The panel sends the user's edits and comments together, in this order:
+
+1. `draft-changelog` fences: the user's own edits.
+2. One or more `draft-rewrite` fences, each followed by its instruction.
+
+Do it in that order. First apply the changelog to version `from`. A `draft-rewrite` whose `rev` equals that changelog's `to` refers to the text **after** the edits: its line numbers and selected text are in the edited text. Then change each selected passage as its instruction says, and keep the rest of the user's edits. Reply with **one** full `draft` block per `id` with everything applied.
+
 ## Tell the user once
 
 The first time you write a draft in a chat, say once that they can open **Draft Canvas from the chat side-panel + menu** to edit it. The panel cannot open itself.

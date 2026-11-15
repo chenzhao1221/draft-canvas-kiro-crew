@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import type { DraftSessionController, DraftState, NoticeLevel, StageResult } from '@draft-canvas/core';
+import type { DraftComment, DraftSendResult, DraftSessionController, DraftState, NoticeLevel } from '@draft-canvas/core';
 import { useI18n } from './i18n';
 import { bannerStyle, styles } from './styles';
 
@@ -29,59 +29,96 @@ function stageButtonKind(drafts: readonly DraftState[]): { kind: StageButtonKind
   return { kind: 'add', enabled: false };
 }
 
-function resultLevel(result: StageResult): NoticeLevel {
-  if (result.status === 'staged' || result.status === 'nothing_to_stage') return 'info';
+function resultLevel(result: DraftSendResult): NoticeLevel {
+  if (result.status === 'sent' || result.status === 'queued_in_composer' || result.status === 'nothing_to_send') return 'info';
   if (result.status === 'error') return 'error';
   return 'warning';
 }
 
+/** Draft statuses with edits that have not reached the agent yet. */
+const UNSENT: ReadonlySet<DraftState['status']> = new Set(['dirty', 'staged', 'staged-stale']);
+
+/** Whether the one send button has anything to send. */
+export function canSend(drafts: readonly DraftState[], comments: readonly DraftComment[]): boolean {
+  return comments.length > 0 || drafts.some((d) => UNSENT.has(d.status));
+}
+
+function shorten(text: string, max = 40): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const chars = [...flat];
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : flat;
+}
+
 export interface StagingBarProps {
   controller: DraftSessionController;
-  /** Every draft in the session: staging covers all drafts with unstaged changes. */
+  /** Every draft in the session: the send covers every draft with unsent edits. */
   drafts: readonly DraftState[];
   /** The draft on screen: discard, "show my changes" and the warnings refer to it. */
   selected: DraftState;
   showingChanges: boolean;
   onToggleShowChanges: () => void;
+  /** Comments waiting to be sent, across all drafts. */
+  comments: readonly DraftComment[];
+  onRemoveComment: (index: number) => void;
+  /** Called after a successful send so the panel can clear the comment list. */
+  onSent: () => void;
 }
 
-/** The action bar below the editor (design section 6, item 5; REQ-9). */
+/**
+ * The action bar below the editor. ONE button sends the user's edits and comments together
+ * (`DraftSessionController.sendAll`): edits as changelogs first, then the comments.
+ */
 export function StagingBar({
   controller,
   drafts,
   selected,
   showingChanges,
   onToggleShowChanges,
+  comments,
+  onRemoveComment,
+  onSent,
 }: StagingBarProps): ReactElement {
   const { t, msg } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<StageResult | null>(null);
+  const [result, setResult] = useState<DraftSendResult | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-  // "Added to your message" no longer describes the state once the draft is edited again.
+  // A send result no longer describes the state once the user edits again or adds a comment.
   const selectedStatus = selected.status;
   useEffect(() => {
-    if (selectedStatus === 'dirty' || selectedStatus === 'staged-stale' || selectedStatus === 'clean') {
-      setResult((current) => (current?.status === 'staged' ? null : current));
+    if (selectedStatus === 'dirty' || selectedStatus === 'clean') {
+      setResult((current) => (current?.status === 'sent' || current?.status === 'queued_in_composer' ? null : current));
     }
     if (selectedStatus === 'clean') setConfirmingDiscard(false);
   }, [selectedStatus]);
-  const stage = stageButtonKind(drafts);
+  useEffect(() => {
+    if (comments.length > 0) setResult((current) => (current?.status === 'sent' ? null : current));
+  }, [comments.length]);
+
+  const enabled = canSend(drafts, comments) && !busy;
   const hasChanges = selected.workingCopy !== undefined;
   const canReview = selected.versions.length >= 2 && selected.review === undefined;
+  const waiting = drafts.some((d) => d.pendingRewrite !== undefined);
+  const labelOf = (draftId: string): string => {
+    const draft = drafts.find((d) => d.draftId === draftId);
+    return draft?.title !== undefined && draft.title !== '' ? draft.title : draftId;
+  };
 
-  const onStage = (): void => {
+  const onSend = (): void => {
+    if (!enabled) return;
     setBusy(true);
     setResult(null);
     controller
-      .stage()
-      .then((r) => setResult(r))
+      .sendAll({ comments })
+      .then((r) => {
+        setResult(r);
+        if (r.status === 'sent' || r.status === 'queued_in_composer') onSent();
+      })
       .catch((err: unknown) =>
         setResult({
           status: 'error',
-          stagedDraftIds: [],
-          blockedDraftIds: [],
-          message: err instanceof Error ? err.message : t('stage.addFailed'),
+          draftIds: [],
+          message: err instanceof Error ? err.message : t('send.failed'),
         }),
       )
       .finally(() => setBusy(false));
@@ -89,30 +126,61 @@ export function StagingBar({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="staging-bar">
-      {selected.status === 'staged-stale' ? (
-        <div style={bannerStyle('warning')} role="alert">
-          {t('stage.staleCopy')}
-        </div>
-      ) : null}
       {selected.changelogError !== undefined ? (
         <div style={bannerStyle('warning')} role="alert">
           {msg(selected.changelogError.message)}
         </div>
       ) : null}
-      {selected.status === 'sent' ? (
+      {selected.status === 'sent' && !waiting ? (
         <div style={bannerStyle('info')} role="status">
           {t('stage.sent')}
+        </div>
+      ) : null}
+      {waiting ? (
+        <div style={bannerStyle('info')} role="status">
+          {t('rewrite.waiting')}
+        </div>
+      ) : null}
+
+      {comments.length > 0 ? (
+        <div style={styles.box} data-testid="comment-list">
+          <div style={styles.title}>{t('comment.list', { n: comments.length })}</div>
+          {comments.map((comment, index) => (
+            <div
+              key={`${comment.draftId}:${index}`}
+              style={{
+                ...styles.row,
+                flexWrap: 'nowrap',
+                ...(result?.commentIndex === index ? { outline: '1px solid var(--dc-warn-border, rgba(202,138,4,0.7))' } : {}),
+              }}
+            >
+              <span style={{ ...styles.spacer, minWidth: 0 }}>
+                {drafts.length > 1 ? <span style={styles.muted}>{labelOf(comment.draftId)} · </span> : null}
+                <span style={styles.muted}>「{shorten(comment.quote)}」</span> {comment.instruction}
+              </span>
+              <button
+                type="button"
+                style={styles.buttonSmall}
+                aria-label={t('comment.remove')}
+                title={t('comment.remove')}
+                onClick={() => onRemoveComment(index)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
         </div>
       ) : null}
 
       <div style={styles.row}>
         <button
           type="button"
-          style={{ ...styles.buttonPrimary, ...(!stage.enabled || busy ? styles.buttonDisabled : {}) }}
-          disabled={!stage.enabled || busy}
-          onClick={onStage}
+          style={{ ...styles.buttonPrimary, ...(!enabled ? styles.buttonDisabled : {}) }}
+          disabled={!enabled}
+          onClick={onSend}
+          data-testid="send-button"
         >
-          {t(stage.kind === 'update' ? 'stage.update' : stage.kind === 'already' ? 'stage.already' : 'stage.add')}
+          {t('send.button')}
         </button>
         {hasChanges ? (
           <button type="button" style={styles.button} onClick={onToggleShowChanges}>
@@ -152,7 +220,7 @@ export function StagingBar({
       </div>
 
       {result !== null ? (
-        <div style={bannerStyle(resultLevel(result))} role={result.status === 'staged' ? 'status' : 'alert'}>
+        <div style={bannerStyle(resultLevel(result))} role={result.status === 'sent' || result.status === 'queued_in_composer' ? 'status' : 'alert'}>
           {msg(result.message)}
         </div>
       ) : null}

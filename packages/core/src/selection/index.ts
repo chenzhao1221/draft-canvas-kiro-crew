@@ -1,4 +1,4 @@
-export { extractSelection, isValidRange } from './range';
+export { extractSelection, isValidRange, locateQuote } from './range';
 export type { SelectionRange } from './range';
 export { toRewriteRequest } from './rewrite';
 export type { RewriteBuildResult, RewriteErrorCode, RewriteInput } from './rewrite';

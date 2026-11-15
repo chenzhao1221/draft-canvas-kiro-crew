@@ -16,7 +16,7 @@ import {
 } from '../src/index';
 import { I18nContext, messageTable, type MessageKey } from '../src/i18n';
 import { ReviewView } from '../src/ReviewView';
-import { RewritePopover } from '../src/RewritePopover';
+import { CommentPopover } from '../src/CommentPopover';
 import { appendText, assistantMessage, editorView } from './support/dom';
 import { UiFakeHost, draftReply } from './support/fake-host';
 
@@ -211,7 +211,7 @@ describe('panel in Chinese', () => {
     expect(screen.getByTestId('draft-canvas-panel').getAttribute('lang')).toBe('zh-CN');
   });
 
-  it('shows the staging button, status and pager in zh-CN', async () => {
+  it('shows the send button, status and pager in zh-CN', async () => {
     const host = new UiFakeHost({
       messages: [assistantMessage('a1', draftReply('d1', 'First line.\nSecond line.', 'Letter'))],
     });
@@ -219,7 +219,7 @@ describe('panel in Chinese', () => {
     await waitFor(() => expect(screen.getByTestId('draft-editor')).toBeDefined());
 
     expect(screen.getByTestId('version-label').textContent).toBe('第 1 版，共 1 版');
-    const button = screen.getByRole('button', { name: '把修改加入我的消息' }) as HTMLButtonElement;
+    const button = screen.getByRole('button', { name: '发给 AI' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
 
     act(() => {
@@ -230,10 +230,9 @@ describe('panel in Chinese', () => {
     expect(screen.getByRole('button', { name: '放弃修改' })).toBeDefined();
 
     fireEvent.click(button);
-    await waitFor(() => expect(screen.getByRole('button', { name: '已在你的消息中' })).toBeDefined());
-    expect(screen.getByTestId('status-badge').textContent).toBe('已在你的消息中');
-    // The staging result comes from core in English and is translated for display.
-    expect(screen.getByTestId('staging-bar').textContent).toContain('已加入你的消息');
+    await waitFor(() => expect(screen.getByTestId('status-badge').textContent).toBe('已发送，等待新版本'));
+    // The send result comes from core in English and is translated for display.
+    expect(screen.getByTestId('staging-bar').textContent).toContain('已发送到对话');
   });
 
   it('follows the browser language when no locale is passed', async () => {
@@ -321,32 +320,33 @@ describe('text size and font', () => {
 });
 
 describe('components in Chinese', () => {
-  it('translates the rewrite popover and a core warning', async () => {
+  it('translates the comment box', async () => {
     const host = new UiFakeHost({
       messages: [assistantMessage('a1', draftReply('d1', 'Line one.\nLine two.\nLine three.'))],
     });
     const controller = new DraftSessionController({ adapter: host });
     await controller.start();
-    controller.edit('d1', 'Line one changed.\nLine two.\nLine three.');
     const draft = controller.getSnapshot()?.drafts.find((d) => d.draftId === 'd1');
     if (draft === undefined) throw new Error('draft d1 is missing');
 
     render(
       <I18nContext.Provider value={createI18n('zh-CN')}>
-        <RewritePopover
-          controller={controller}
+        <CommentPopover
           draft={draft}
           range={{ startLine: 1, startOffset: 0, endLine: 1, endOffset: 4 }}
-          mode="compose"
+          mode="send"
+          onAdd={() => undefined}
         />
       </I18nContext.Provider>,
     );
 
-    expect(screen.getByText('改写所选内容')).toBeDefined();
+    expect(screen.getByText('对选中的文字提意见')).toBeDefined();
     expect(screen.getByText('第 1 行')).toBeDefined();
     expect(screen.getByLabelText('改写指令')).toBeDefined();
-    expect(screen.getByRole('button', { name: '加入我的消息' })).toBeDefined();
-    expect(screen.getByRole('alert').textContent).toContain('所选内容包含尚未发送的修改');
+    expect(screen.getByRole('button', { name: '添加意见' })).toBeDefined();
+    expect(createI18n('zh-CN').msg('A comment points at text that has changed. Remove it and add it again.')).toContain(
+      '请删掉这条意见',
+    );
   });
 
   it('translates the review view', () => {

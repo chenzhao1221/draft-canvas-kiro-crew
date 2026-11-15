@@ -45,8 +45,8 @@ These install and uninstall routes come from the research notes in this reposito
 2. **Pick the chat.** The panel does not know which chat it was opened from, because Crew documents no way to tell. It selects a chat on its own only when the chat list singles one out: one chat is marked current, only one chat exists, or every chat has a last-used time and one is clearly the newest. The last rule is a guess. In every other case, and whenever several chats are listed, a labelled **Choose a chat** picker is shown. Check that it shows the chat you are working in.
 3. Ask the agent for a draft. It appears as version 1. While the agent is still writing, a read-only preview marked "streaming" is shown; nothing counts as a version until the block is complete.
 4. Edit the text in the panel. The status badge shows "Unsent changes".
-5. Click **Add changes to my message**. The changelog is appended to the message box of that chat. It is **not sent**. Type your request in the chat and send it yourself. If you edit again after adding, the button reads **Update changes in my message**; it appends a fresh changelog, and the agent is told that the last one for a draft wins. The panel cannot remove text it has already put in your message box.
-6. **Selection rewrite.** Select text in the latest version, type an instruction in the rewrite box, and click **Send**. This sends one message immediately. It is disabled while the selection overlaps edits you have not yet sent.
+5. **Comments.** Select text in the latest version, type what should change, and click **Add comment**. Nothing is sent yet; the comment joins a list under the editor. You may select text you edited yourself.
+6. Click **Send to the agent**. One message goes out right away: first your edits as a `draft-changelog`, then each comment as a `draft-rewrite` with its instruction. The agent applies the edits, then the comments, and replies with one full new version. (Before 0.1.7 there were two buttons, and a rewrite did not carry your unsent edits.)
 7. **Versions.** Use the pager (‹ and ›, "v2 of 3") to read older versions, **Compare** to see two versions side by side, and **Show my changes** to see your edits against the version they are based on.
 8. **Review changes.** When the agent replies with a new version, **Review changes** shows a per-hunk view. Accept or reject each hunk, or accept or reject all, then click Done.
 
@@ -66,7 +66,7 @@ Limits by design:
 
 - The panel tab must be opened by you, from the chat side-panel **+ menu**.
 - Text added to the message box cannot be taken back by the panel.
-- A selection rewrite needs the selection to lie in text that is unchanged since the latest version.
+- A comment whose text you later edit away cannot be sent. The panel asks you to remove it and add it again.
 - A line that is exactly one of the SEARCH/REPLACE marker lines cannot be put in a changelog. The panel asks you to change that line.
 - If only part of a chat's history is available, version numbers count from the first visible version, and older versions may be missing. The panel says so.
 - Working copies are best-effort and live in the panel's local storage.

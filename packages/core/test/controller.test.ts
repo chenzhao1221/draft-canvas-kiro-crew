@@ -1033,3 +1033,66 @@ describe('REQ-1.4 / REQ-4.1 id-less draft fences reach the panel', () => {
     ]);
   });
 });
+
+describe('sendAll: edits and comments in one message (0.1.7)', () => {
+  it('sends the changelog first, then a comment on the edited text with rev = to', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    harness.controller.edit('d', EDITED);
+    const result = await harness.controller.sendAll({
+      comments: [
+        {
+          draftId: 'd',
+          range: { startLine: 4, startOffset: 12, endLine: 4, endOffset: 19 },
+          quote: 'changed',
+          instruction: 'Pick a stronger word.',
+        },
+      ],
+    });
+    expect(result.status).toBe('sent');
+    expect(harness.host.sent).toHaveLength(1);
+    const text = harness.host.sent[0]?.text ?? '';
+    expect(text.indexOf('```draft-changelog id="d" from="1" to="2"')).toBe(0);
+    expect(text).toContain('```draft-rewrite id="d" rev="2" start_line="4" end_line="4" start_offset="12" end_offset="19"');
+    expect(text.trimEnd().endsWith('Pick a stronger word.')).toBe(true);
+    const draft = draftOf(harness.controller.getSnapshot() as SessionSnapshot);
+    expect(draft?.status).toBe('sent');
+    // The answer will be version 2, so the pending rewrite counts from version 1.
+    expect(draft?.pendingRewrite?.rev).toBe(1);
+  });
+
+  it('finds a comment again after the user edits text above it', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    const comment = {
+      draftId: 'd',
+      range: { startLine: 4, startOffset: 0, endLine: 4, endOffset: 6 },
+      quote: 'Second',
+      instruction: 'Shorter.',
+    };
+    harness.controller.edit('d', '# Draft\n\nAn extra line.\nFirst line.\nSecond line.');
+    const result = await harness.controller.sendAll({ comments: [comment] });
+    expect(result.status).toBe('sent');
+    expect(harness.host.sent[0]?.text).toContain('rev="2" start_line="5"');
+  });
+
+  it('refuses a comment whose text was edited away', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    harness.controller.edit('d', '# Draft\n\nFirst line.\nAnother line.');
+    const result = await harness.controller.sendAll({
+      comments: [
+        { draftId: 'd', range: { startLine: 4, startOffset: 0, endLine: 4, endOffset: 6 }, quote: 'Second', instruction: 'x' },
+      ],
+    });
+    expect(result.status).toBe('comment_moved');
+    expect(result.commentIndex).toBe(0);
+    expect(harness.host.sent).toHaveLength(0);
+  });
+
+  it('reports nothing to send without edits or comments', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    expect((await harness.controller.sendAll({ comments: [] })).status).toBe('nothing_to_send');
+  });
+});
