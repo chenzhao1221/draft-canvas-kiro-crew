@@ -25,4 +25,4 @@ Draft Canvas is an open-source (Apache-2.0) plugin for a local agent chat. The a
 
 ## Kiroween-facing intent
 
-The project is built spec-first with Kiro (specs, steering, hooks) and is meant to be shown as a Kiroween entry later. Keep a truthful record of what Kiro produced and what WorkBuddy produced (tests, scripts, packaging). This work does not submit an entry and does not publish a remote repository.
+The project is built spec-first with Kiro (specs, steering, hooks) and is the Kiroween 2026 entry version, a Kiro Crew app, published as a public repository. Keep a truthful record of what Kiro produced and what WorkBuddy produced (tests, scripts, packaging; commits prefixed `[workbuddy]`). Do not claim anything about persistence that the reload test (T-49) has not shown.

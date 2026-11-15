@@ -28,7 +28,7 @@
 - 现象：聊天「思想巨人与拾人牙慧的矮人」里有草稿，面板却显示「还没有草稿」。
 - 一开始的猜测（错的）：以为 Crew 存消息的格式和测试用的不一样。实际查记录，draft 块就在助手消息的 `content` 里，格式没问题。
 - 原因：每次 Update，如果权限有变，Crew 会把新权限放进「待批准」。`~/.kiro/crew/apps/draft-canvas/approved-grants.json` 里是 `"api": []`，面板每个请求都被 SDK 拒掉（`AppApiPermissionError`，不带状态码）。旧版把它当普通错误，界面只显示「还没有草稿」。
-- 解决：到应用页批准权限就好了。0.1.4 起，没批准时面板直接提示「去应用页批准权限」。真实聊天的结构加进了测试（`test/fixtures/crew-slot-detail-sample.json`）。
+- 解决：到应用页批准权限就好了。0.1.4 起，没批准时面板直接提示「去应用页批准权限」。这类聊天记录的结构（用虚构内容重建）加进了测试（`test/fixtures/crew-slot-detail-sample.json`）。
 - 版本：0.1.4。
 
 ## 5. 想调字号和字体

@@ -22,7 +22,7 @@ Draft Canvas is an open-source plugin for a local agent chat. When the assistant
 - This team implements **only the Kiro Crew version**: `packages/core`, `packages/ui`, the Crew adapter and panel in `packages/hosts/kiro-crew`, and the skill that teaches the model the fence format.
 - Adapters for OpenCode, DeepSeek Harness and CodeBuddy / WorkBuddy are written **later by other agents** (WorkBuddy / Codex) from `docs/ADAPTER_INTERFACE.md`. They are not ours, are not public yet, and get no folders or stubs in v1.
 - The adapter interface must stay stable enough that those adapters can be added without changing core.
-- No contest submission and no remote repository in this work.
+- Status note (updated for the public release): the repository is being prepared for a public GitHub release as the Kiroween 2026 entry version. The original plan text below was written before that decision.
 
 ## Repository licence
 

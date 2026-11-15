@@ -15,7 +15,7 @@ So every item below is one of:
 - **Documented**: stated in the r0 notes (a secondary source for the Crew docs).
 - **Default (unverified)**: the design's default for that item, or a conservative choice, used because no source answers it. It stays unverified until recorded Gateway traffic or the Crew docs confirm it.
 
-T-47 (recorded-traffic tests), T-48 (packaging) and T-49 (reload test) are WorkBuddy tasks. **None of them has run.**
+T-47 (adapter tests) and T-48 (packaging) are WorkBuddy tasks and have landed; the app installs and runs in Kiro Crew 0.12.2. T-49 (reload test) is a WorkBuddy task and **has not run**, so the findings below that depend on it stay unverified.
 
 ## Findings V-1 to V-10
 
@@ -86,7 +86,7 @@ An Update that changes `permissions.api` does not grant the new entries. Crew 0.
 
 With no grant, the SDK refuses every call before it is sent, with an `AppApiPermissionError` that carries no HTTP status (`[app-sdk] App "draft-canvas" not permitted to access /api/chat/slots. Declared: []`). Up to 0.1.3 this mapped to `host_error`, and the panel showed "No drafts yet" with the error only in the notice list. This happened on 13 November 2026 and looked like a history-shape bug; the history was fine. From 0.1.4 the adapter maps `AppApiPermissionError` to `permission_denied`, and the panel shows "approve the permissions on the Apps page, then reopen this tab" instead of the empty or no-chat state.
 
-The real slot-detail shape from that chat is kept, shortened and sanitized, as `packages/hosts/kiro-crew/test/fixtures/crew-slot-detail-sample.json` and tested in `history.test.ts`: the draft fence is plain text in the assistant `content`, tool rows keep their output in `meta.output`, and regenerated replies carry `variants` with `content` holding the selected one.
+The slot-detail shape from that chat is kept as a fully synthetic fixture (invented text, same structure), `packages/hosts/kiro-crew/test/fixtures/crew-slot-detail-sample.json` and tested in `history.test.ts`: the draft fence is plain text in the assistant `content`, tool rows keep their output in `meta.output`, and regenerated replies carry `variants` with `content` holding the selected one.
 
 ## Text size and font
 
@@ -119,13 +119,13 @@ Because the items above are defaults, the adapter is written to degrade rather t
 | Task | Owner | State |
 |---|---|---|
 | T-40 read-only verification | Kiro | Done to the extent the in-repo sources allow; the table above lists what stays unverified. |
-| T-47 adapter tests with recorded traffic | WorkBuddy | Not started. |
-| T-48 packaging | WorkBuddy | Not landed. The source tree is not yet a drop-in Crew app. |
+| T-47 adapter tests | WorkBuddy | Done. The fixtures follow the defaults in this file; they do not turn the unverified items above into verified ones. |
+| T-48 packaging | WorkBuddy | Done. `npm run package:crew` writes `dist/crew-app/`, which installs from a local path in Kiro Crew 0.12.2. |
 | T-49 reload test | WorkBuddy | Not run. No fidelity result exists. |
 | T-50 hook fallback | Kiro | Not built; only needed if T-49 shows the composer path does not persist. |
 
 ## Open items for later tasks
 
-- T-47: record Gateway JSON and WebSocket frames; narrow `frames.ts` and `history.ts`; resolve V-1, V-3, V-4, V-5, V-6.
-- T-48: check `app.json` against the manifest docs (V-7, V-9); learn whether a skill can be bundled (V-8); emit `ui/panel.js`.
+- Recorded traffic: record Gateway JSON and WebSocket frames; narrow `frames.ts` and `history.ts`; resolve V-1, V-3, V-4, V-5, V-6.
+- Manifest: check `app.json` against the manifest docs (V-7, V-9); learn whether a skill can be bundled (V-8).
 - T-49: run the reload test (V-10) and record fidelity, Crew version and date. Then update the adapter, the banner wording, the README and ADAPTER_INTERFACE section 16.

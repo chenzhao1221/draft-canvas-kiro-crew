@@ -8,7 +8,7 @@ These notes were gathered on 2026-11-13 (Asia/Singapore, UTC+8) before writing t
 - Other hosts (OpenCode, DeepSeek Harness, CodeBuddy / WorkBuddy) will be written later by other agents (WorkBuddy / Codex) from our interface document. They are not ours and are not public yet.
 - The module plan MUST define a clear host adapter interface (TypeScript types + lifecycle/events + message formats) and MUST plan a standalone document at `docs/ADAPTER_INTERFACE.md`, written well enough for an outside implementer who cannot see our private chat.
 - Tests, scripts, and packaging chores are planned for WorkBuddy, not for Kiro. Mark them explicitly in the plan. Do not implement them in this r0 pass (r0 is plan-only).
-- Do not submit the contest entry and do not publish a remote git repository.
+- (Scope at the time of this r0 note: no contest submission and no remote repository. Both have since been decided: the repository is being prepared for public release as the Kiroween 2026 entry.)
 - v1 is Kiro Crew only. Leave adapter stubs / package folders for other hosts out of v1 implementation, but keep the interface stable so those adapters can be added later without changing core.
 
 ## Installed Crew (read-only inspection)

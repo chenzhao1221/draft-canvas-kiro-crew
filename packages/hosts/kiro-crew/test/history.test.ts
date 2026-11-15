@@ -126,9 +126,9 @@ describe('pickAutoSlot', () => {
 });
 
 /**
- * The live chat that first showed "no drafts" (0.1.3, 13 November 2026). The cause was an unapproved API grant,
+ * The kind of chat that first showed "no drafts" (0.1.3, 13 November 2026). The cause was an unapproved API grant,
  * not the message shape: the stored history has the draft fence as plain text in the assistant `content`.
- * This keeps the real shape covered (tool rows with a fence in `meta.output`, regenerated variants).
+ * This keeps that shape covered with synthetic content (tool rows with a fence in `meta.output`, regenerated variants).
  */
 describe('mapHistory on a recorded Crew slot detail', () => {
   const recorded = loadFixture<{ slot: string; slotDetailResponse: unknown }>('crew-slot-detail-sample');
@@ -152,7 +152,7 @@ describe('mapHistory on a recorded Crew slot detail', () => {
     const withDrafts = messages
       .filter((m) => m.role === 'assistant')
       .map((m) => parseDraftFences(m.text).map((d) => d.id));
-    expect(withDrafts).toEqual([[], [], ['air_castle_v3']]);
+    expect(withDrafts).toEqual([[], [], ['sample_v3']]);
   });
 
   it('does not read the example fence in a tool row as text', () => {

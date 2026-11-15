@@ -1,6 +1,8 @@
 # Draft Canvas
 
-Draft Canvas is an open-source plugin for a local agent chat. It adds a side panel next to the conversation where you edit text the assistant wrote. Version 1 targets **Kiro Crew** only, as a Crew App with id `draft-canvas`.
+Draft Canvas is an open-source plugin for a local agent chat. It adds a side panel next to the conversation where you edit text the assistant wrote.
+
+**This is the Kiroween 2026 entry version. It is a Kiro Crew app** (id `draft-canvas`, Kiro Crew 0.12.2 or newer). Versions for other agent hosts are not part of this repository; the host-agnostic core and [`docs/ADAPTER_INTERFACE.md`](docs/ADAPTER_INTERFACE.md) are what such a version would build on.
 
 > **Status: early but usable on Kiro Crew 0.12.2 (Windows, tested by the author).** Install the packaged app folder, approve its permissions, and it works in daily use. Some Crew details are still unverified; see [Limits and unverified items](#limits-and-unverified-items) and [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) (in Chinese).
 
@@ -110,8 +112,7 @@ Apache-2.0. See [`LICENSE`](LICENSE). Third-party components and format referenc
 
 It is built spec-first with Kiro, and this record is meant to be accurate about who produced what.
 
-- **Kiro (Claude)** wrote the steering files, specs, the `[kiro]` tasks (the hook, the core package, the panel UI, the Kiro Crew adapter, the skill, the fence spec, `NOTICE`) and these documents.
-- **WorkBuddy** did the scaffold and the test harness, committed as `[workbuddy]`: `471d93e` (T-04: manifests and lockfile; it also landed the monorepo config of T-03) and `e59daff` (T-06: the Vitest harness and the `typecheck`, `test` and `build` scripts).
-- **Still to do by WorkBuddy:** unit, UI and adapter tests (T-22, T-23, T-38, T-47), packaging (T-48), the reload test (T-49), the licence check (T-62) and the end-to-end acceptance run (T-63).
-
-This work does not submit a Kiroween entry and does not publish a remote repository.
+- **Kiro** wrote the core implementation (`packages/core`, `packages/ui`, the Kiro Crew adapter and panel in `packages/hosts/kiro-crew`, and the skill), the specs and steering files under `.kiro/`, the agent hook, the fence spec, `NOTICE` and the documents. These commits carry the `[kiro]` prefix.
+- **WorkBuddy (CodeBuddy)** wrote the tests and the packaging: the Vitest harness and scripts, the core, UI and adapter tests, the conformance fixtures, the Crew app bundler (`npm run package:crew`) and the licence check. These commits carry the `[workbuddy]` prefix; `git log --grep workbuddy` lists them.
+- **Still open, owned by WorkBuddy:** the reload test (T-49) and the end-to-end acceptance run (T-63). Until T-49 reports a result, persistence of added changes is unverified (see above).
+- The chat fixture used by the history tests (`packages/hosts/kiro-crew/test/fixtures/crew-slot-detail-sample.json`) is synthetic: invented text in the structure of a Crew slot-detail response.

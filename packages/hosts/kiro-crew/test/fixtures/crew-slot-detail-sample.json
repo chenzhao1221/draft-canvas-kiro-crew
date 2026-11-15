@@ -1,0 +1,121 @@
+{
+  "description": "Synthetic reconstruction of the shape of GET /api/chat/slots/{slot}, for a made-up chat titled \"Sample chat\" (slot chat-sample-0001). Message objects follow the on-disk session JSONL after Crew _prepare_messages (role, content string, ts, source_thread, source_user, meta). All text is invented placeholder content; ids and tool payloads are stubbed. Envelope keys match api_chat_slot_detail.",
+  "slot": "chat-sample-0001",
+  "slotDetailResponse": {
+    "key": "chat-sample-0001",
+    "title": "Sample chat",
+    "running": false,
+    "admission_queued": false,
+    "stopping": false,
+    "stop_state": "idle",
+    "stop_declined": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "User asked for a short sample script.",
+        "ts": "2026-11-13T03:51:22.478205+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": { "human": true, "mid": "m-user-1" }
+      },
+      {
+        "role": "tool",
+        "content": "Tool: Load Resource",
+        "ts": "2026-11-13T03:51:30.000000+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": {
+          "tool_call_id": "tooluse_example_1",
+          "purpose": "",
+          "input": "{\"id\": \"skill::draft-fence\"}",
+          "kind": "other",
+          "mid": "m-tool-1",
+          "done": true,
+          "output": "Use one exact resource ID from the current load_resource catalogue."
+        }
+      },
+      {
+        "role": "tool",
+        "content": "Tool: artifact_save",
+        "ts": "2026-11-13T03:51:40.000000+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": {
+          "tool_call_id": "tooluse_example_2",
+          "purpose": "",
+          "input": "{\"content\": \"# Sample script v3\\n\\nShort body saved as an artifact, not as a draft fence.\"}",
+          "kind": "other",
+          "mcp_server": "kirocrew-core",
+          "mid": "m-tool-2",
+          "done": true,
+          "output": "Saved artifact: slug=v3 version=1\n\n[Sample script v3](/artifacts/v3)"
+        }
+      },
+      {
+        "role": "assistant",
+        "content": "Saved as artifact [v3](/artifacts/v3).\n\n[OPTIONS: Save as file | Write another version]",
+        "ts": "2026-11-13T03:52:00.000000+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": { "mid": "m-asst-1", "turn_stats": { "elapsed_ms": 1000, "credits": 0.1, "model": "sample-model" } }
+      },
+      {
+        "role": "user",
+        "content": "I wanted you to write it in the chat.",
+        "ts": "2026-11-13T04:01:00.000000+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": { "human": true, "mid": "m-user-2" }
+      },
+      {
+        "role": "assistant",
+        "content": "# Sample script v3\n\nProse without a draft fence (a regenerated variant).\n",
+        "ts": "2026-11-13T04:02:10.215024+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "variants": [
+          { "content": "# Sample script v3\n\nVariant A, still no fence.\n", "ts": "2026-11-13T04:02:08.000000+00:00" },
+          { "content": "# Sample script v3\n\nProse without a draft fence (a regenerated variant).\n", "ts": "2026-11-13T04:02:10.215024+00:00" }
+        ],
+        "variant_idx": 1,
+        "meta": { "mid": "m-asst-2", "turn_stats": { "model": "sample-model" } }
+      },
+      {
+        "role": "user",
+        "content": "Use a draft block.",
+        "ts": "2026-11-13T04:02:20.000000+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": { "human": true, "mid": "m-user-3" }
+      },
+      {
+        "role": "tool",
+        "content": "Tool: Read File",
+        "ts": "2026-11-13T04:02:30.000000+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": {
+          "tool_call_id": "tooluse_example_3",
+          "purpose": "",
+          "input": "{\"path\": \"C:\\\\Users\\\\user\\\\.kiro\\\\crew\\\\skills\\\\draft-fence\\\\SKILL.md\"}",
+          "kind": "file",
+          "mid": "m-tool-3",
+          "done": true,
+          "output": "Skill text that itself contains an example ```draft id=\"trip-note\"``` fence. This is a tool result, not an assistant draft."
+        }
+      },
+      {
+        "role": "assistant",
+        "content": "```draft id=\"sample_v3\" title=\"Sample script v3\" lang=\"markdown\"\n# Sample script v3\n\nSample draft paragraph one.\n```\n\n[OPTIONS: Save as file | Write another version]",
+        "ts": "2026-11-13T04:02:59.760941+00:00",
+        "source_thread": "dashboard",
+        "source_user": "dashboard",
+        "meta": { "mid": "m-asst-3", "turn_stats": { "elapsed_ms": 33750, "credits": 0.1581, "model": "sample-model" } }
+      }
+    ],
+    "queue": [],
+    "total": 9,
+    "has_more": false,
+    "next_before": 0
+  }
+}
