@@ -56,6 +56,7 @@ export type NoticeLevel = 'info' | 'warning' | 'error';
 
 export type NoticeCode =
   | 'unclosed_draft'
+  | 'version_updated'
   | 'rewrite_unanswered'
   | 'marker_conflict'
   | 'too_large'

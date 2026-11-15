@@ -198,6 +198,7 @@ const en = {
   'core.nothingToSend': 'Nothing to send. Edit the draft or add a comment first.',
   'core.sentToChat': 'Sent to the chat.',
   'core.newerVersion': 'A newer version arrived. Look at it first, then send again.',
+  'core.updatedTo': 'Updated to version {n}.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -359,6 +360,7 @@ const zhCN: Record<MessageKey, string> = {
   'core.nothingToSend': '没有可发送的内容。请先修改草稿或添加意见。',
   'core.sentToChat': '已发送到对话。',
   'core.newerVersion': 'AI 已经出了更新的版本。请先看一下新版，再发送。',
+  'core.updatedTo': '已更新到第 {n} 版。',
 };
 
 const TABLES: Record<Locale, Record<MessageKey, string>> = { en, 'zh-CN': zhCN };

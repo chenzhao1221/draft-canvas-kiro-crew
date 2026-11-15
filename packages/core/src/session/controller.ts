@@ -1043,38 +1043,43 @@ export class DraftSessionController {
     this.publish();
   }
 
-  /** A new committed version arrived: open a review against the user's text or the previous version. */
+  /**
+   * A new committed version arrived. The editor moves to it and a notice says so, except when the user has
+   * edits the agent has not seen (made after the last send, or never sent): those exist in no version, so a
+   * review between them and the new version opens instead. Older versions stay in the pager. (0.1.9: before,
+   * every reply to a sent change or rewrite opened a review.)
+   */
   private onNewVersion(version: DraftVersion): void {
     const id = version.draftId;
-    const pending = this.pendingRewrites.get(id);
     this.pendingRewrites.delete(id);
     const wc = this.workingCopies.get(id);
     const existing = this.reviews.get(id);
-    const previous = getVersions(this.store, id)[version.n - 2];
 
-    let left: string | undefined;
-    let label = '';
-    if (existing !== undefined) {
-      left = existing.leftText;
-      label = existing.leftLabel;
-    } else if (wc !== undefined) {
-      left = wc.text;
-      label = 'Your changes';
-    } else if (pending !== undefined && previous !== undefined) {
-      left = previous.body;
-      label = `Version ${previous.n}`;
-    }
-    if (left === undefined) return;
-    if (normalizeEol(left) === version.body) {
-      this.reviews.delete(id);
-      if (wc !== undefined) {
-        this.workingCopies.delete(id);
-        this.changelogCache.delete(id);
-        this.scheduleSave(id);
-      }
+    if (existing !== undefined && normalizeEol(existing.leftText) !== version.body) {
+      // A review is already open: move it to the newest version.
+      this.setReview(id, existing.leftText, existing.leftLabel, version);
       return;
     }
-    this.setReview(id, left, label, version);
+    this.reviews.delete(id);
+    if (wc !== undefined && this.hasUnseenEdits(id, wc) && normalizeEol(wc.text) !== version.body) {
+      this.setReview(id, wc.text, 'Your changes', version);
+      return;
+    }
+    if (wc !== undefined) {
+      this.workingCopies.delete(id);
+      this.changelogCache.delete(id);
+      this.scheduleSave(id);
+    }
+    this.notices = this.notices.filter((n) => !(n.code === 'version_updated' && n.draftId === id));
+    this.addNotice('info', 'version_updated', `Updated to version ${version.n}.`, id);
+  }
+
+  /** true if the working copy holds edits the agent has not received: never sent, or changed since. */
+  private hasUnseenEdits(draftId: string, wc: WorkingCopy): boolean {
+    const current = this.currentChangelog(draftId, wc);
+    if (current.kind === 'none') return false;
+    if (current.kind === 'error') return true;
+    return wc.sentHash !== current.hash;
   }
 
   private setReview(draftId: string, left: string, label: string, right: DraftVersion): void {

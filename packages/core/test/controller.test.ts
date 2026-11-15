@@ -536,17 +536,42 @@ describe('REQ-12.2 selection rewrite through the controller', () => {
     expect(harness.controller.getSnapshot().notices.some((n) => n.message === 'send failed')).toBe(true);
   });
 
-  it('REQ-12.8 opens a review against the previous text when the reply has a new version', async () => {
+  it('REQ-12.8 moves straight to the new version with a notice when the reply to a rewrite arrives (0.1.9)', async () => {
     const harness = createHarness({}, plainHistory());
     await harness.start();
     await harness.controller.sendRewrite({ draftId: 'd', range: fullRange(BASE), instruction: 'Rewrite.' });
     await flushMicrotasks();
 
     harness.host.finishAssistant(formatDraftFence({ id: 'd', body: 'Rewritten.' }));
-    const draft = draftOf(harness.controller.getSnapshot());
+    const snapshot = harness.controller.getSnapshot() as SessionSnapshot;
+    const draft = draftOf(snapshot);
     expect(draft?.versions.map((v) => v.n)).toEqual([1, 2]);
-    expect(draft?.review).toMatchObject({ rightVersion: 2, leftText: BASE, leftLabel: 'Version 1' });
+    expect(draft?.review).toBeUndefined();
     expect(draft?.pendingRewrite).toBeUndefined();
+    expect(snapshot.notices.some((n) => n.code === 'version_updated' && n.message === 'Updated to version 2.')).toBe(true);
+  });
+
+  it('drops sent edits and shows the new version when the user did not edit after sending (0.1.9)', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    harness.controller.edit('d', EDITED);
+    await harness.controller.sendAll({ comments: [] });
+    harness.host.finishAssistant(formatDraftFence({ id: 'd', body: `${EDITED}\nAgent line.` }));
+    const draft = draftOf(harness.controller.getSnapshot() as SessionSnapshot);
+    expect(draft?.review).toBeUndefined();
+    expect(draft?.workingCopy).toBeUndefined();
+    expect(draft?.status).toBe('clean');
+  });
+
+  it('still opens a review when the user edited again after sending (0.1.9)', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    harness.controller.edit('d', EDITED);
+    await harness.controller.sendAll({ comments: [] });
+    harness.controller.edit('d', `${EDITED}\nA later edit, not sent.`);
+    harness.host.finishAssistant(formatDraftFence({ id: 'd', body: `${EDITED}\nAgent line.` }));
+    const draft = draftOf(harness.controller.getSnapshot() as SessionSnapshot);
+    expect(draft?.review).toMatchObject({ rightVersion: 2, leftLabel: 'Your changes' });
   });
 
   it('REQ-12.8 shows a notice when the reply to a rewrite has no new version', async () => {
