@@ -79,9 +79,14 @@ describe('app.json permissions.api', () => {
 });
 
 describe('app.json version', () => {
-  it('is 0.1.5 (Crew recognizes an update by this field)', () => {
+  it('is 0.1.6 (Crew recognizes an update by this field)', () => {
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as { version?: string };
-    expect(manifest.version).toBe('0.1.5');
+    expect(manifest.version).toBe('0.1.6');
+  });
+
+  it('asks for chat events of user-opened chats only (slots:user, not slots:all)', () => {
+    const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as { permissions?: { events?: string[] } };
+    expect(manifest.permissions?.events).toEqual(['slots:user']);
   });
 
   it('uses a versioned panel entry so an update cannot keep serving a cached panel.js', () => {

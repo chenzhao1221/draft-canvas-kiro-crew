@@ -247,8 +247,12 @@ export class KiroCrewAdapter implements HostAdapter {
     if (!this.connected || this.disposed) return;
     const frame = parseFrame(name, payload);
     if (frame === undefined) return;
-    const slot = frame.slot ?? this.slot ?? this.attached;
-    if (slot === null) return; // cannot tell which chat the frame belongs to
+    // With `permissions.events: ["slots:user"]` Crew sends frames for every chat the user opened, not only
+    // this one. Keep a frame only when it names the chat the panel follows; a frame without a slot could
+    // belong to any chat, so it is dropped too.
+    const current = this.slot ?? this.attached;
+    if (frame.slot === undefined || current === null || frame.slot !== current) return;
+    const slot = frame.slot;
     switch (frame.kind) {
       case 'chunk': {
         const messageId = frame.messageId ?? `stream:${slot}`;

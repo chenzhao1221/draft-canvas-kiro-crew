@@ -155,6 +155,16 @@ describe('frames', () => {
     expect(events).toHaveLength(0);
   });
 
+  it('drops frames for another chat and frames that name no chat', async () => {
+    const { adapter, events } = await connected({ slotKey: SLOT });
+    adapter.handleFrame('chat_chunk', { slot: 'some-other-chat', message_id: 'x1', delta: 'Not ours' });
+    adapter.handleFrame('chat_done', { slot: 'some-other-chat', message_id: 'x1', text: 'Not ours.' });
+    adapter.handleFrame('chat_chunk', { message_id: 'x2', delta: 'No slot' });
+    adapter.handleFrame('chat_done', { message_id: 'x2', text: 'No slot.' });
+    await settle();
+    expect(events).toHaveLength(0);
+  });
+
   it('emits one assistant_done for a chat_message followed by chat_done with the same id', async () => {
     const { adapter, events } = await connected({ slotKey: SLOT });
     adapter.handleFrame('chat_message', { slot: SLOT, id: 'm1', role: 'assistant', text: 'Full reply.' });
