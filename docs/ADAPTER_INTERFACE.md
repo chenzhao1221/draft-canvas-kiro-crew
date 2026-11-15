@@ -304,7 +304,7 @@ Core's `DraftSessionController` drives the adapter in this order. Adapters MUST 
 3. **Subscribe.** Core calls `subscribe(listener)` once per controller, right after `connect()` resolves. Core buffers events until step 5 finishes, so no event is lost between the history fetch and live updates.
 4. **Attach session.** Core calls `getActiveSession()`. If it returns `null`, the panel shows "No active chat" and, if `listSessions` exists, a picker.
 5. **History rebuild.** Core calls `getHistory(sessionId)` and rebuilds all versions (section 13). It loads working copies from `storage` (or its in-memory fallback). Then it applies buffered events; events for messages already in the fetched history are deduplicated by message id.
-6. **Run.** Core reacts to events, calls `injectNextTurn` when the user clicks "Add changes to my message", and calls `sendNow` for a selection rewrite.
+6. **Run.** Core reacts to events and, when the user clicks "Send to the agent", sends the edits (changelogs) and comments (rewrite requests) in one message with `sendNow`, or puts them in the composer with `injectNextTurn` when the host cannot send.
 7. **Session switch.** When the panel's chat changes, the adapter emits `session_changed`. Core drops in-memory state for the old session (working copies stay in storage) and repeats steps 4–5; the subscription stays.
 8. **Reconnect.** When the host connection drops, emit `connection: reconnecting` (or `disconnected` if the adapter gives up). After it recovers, emit `connection: connected`. Core then re-fetches history and rebuilds. Adapters SHOULD retry with backoff; they MUST NOT replay old events as new ones after reconnecting.
 9. **`dispose()`.** Unsubscribe from the host, cancel timers, release sockets. All listeners are dropped. Idempotent.
@@ -364,7 +364,7 @@ When unsure, report `'context-only'`. Over-reporting `'persisted'` breaks the so
 Run this by hand or headless against a real host, in a throwaway session:
 
 1. Have the assistant produce a `draft` fence (id `fidelity-test`).
-2. In the panel, edit one line and click "Add changes to my message"; then send a user message such as `Please acknowledge.` (for prompt-hook hosts, just send the message).
+2. In the panel, edit one line and click "Send to the agent" (on a composer-only host, then send the message yourself).
 3. Confirm the assistant's reply refers to the edit (the model saw it).
 4. Fully reload: close and reopen the session, or restart the host process you started (by PID only).
 5. Call `getHistory(sessionId)`. The user message from step 2 MUST contain the `draft-changelog` fence verbatim.
@@ -744,7 +744,7 @@ Rules:
 - Store the `WorkingCopy` object as JSON. Unknown fields must be preserved on load/save round trips when possible.
 - `save` may be called often (debounced by core to at most once per 500 ms per draft). It must not block the UI for long.
 - Storage errors reject with `host_error`; core keeps the working copy in memory and shows a non-blocking notice.
-- A working copy is never shown as a committed version and never sent unless the user clicks "Add changes to my message".
+- A working copy is never shown as a committed version and never sent unless the user clicks "Send to the agent".
 
 ## 15. Errors and limits
 

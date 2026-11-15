@@ -107,6 +107,7 @@ async function main() {
     target: 'es2022',
     jsx: 'automatic',
     legalComments: 'none',
+    minify: true,
     sourcemap: false,
     external: EXTERNALS,
     alias: {

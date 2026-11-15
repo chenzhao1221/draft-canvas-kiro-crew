@@ -81,10 +81,10 @@ The first time you write a draft in a chat, say once that they can open **Draft 
 
 ## Installing this skill
 
-The Draft Canvas app does not register this file by itself. Whether a Crew App can bundle a skill has not been verified, so `app.json` has no skill entry. Install it by hand:
+Kiro Crew reads skills from `~/.kiro/crew/skills/<name>/SKILL.md`. The Draft Canvas app does not register this file itself. To install it:
 
-1. Copy the contents of this file, up to but not including this "Installing this skill" section.
-2. Add it to Kiro Crew as a skill or steering file for the agent you chat with, using whatever place Crew offers for that. This repository does not record where Crew reads those files; check the Crew documentation for your version.
-3. Start a new chat, or reload the agent, so it picks the file up.
+1. Create `~/.kiro/crew/skills/draft-fence/SKILL.md`.
+2. Put a front matter block at the top with `name: draft-fence` and a one-line `description`, then the contents of this file up to, but not including, this section.
+3. Start a new chat so the agent picks it up. A chat that was already open may keep the old text.
 
 Without the skill the panel still works. The agent just may not use the draft format on its own; you can also ask it to "write this as a Draft Canvas draft block" and paste in the format section above. See `docs/hosts/kiro-crew.md`.

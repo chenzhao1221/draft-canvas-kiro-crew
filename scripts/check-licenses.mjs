@@ -18,7 +18,16 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const METAFILE = join(ROOT, 'dist', 'crew-bundle.metafile.json');
-const APP_ENTRY = join(ROOT, 'dist', 'crew-app', 'ui', 'panel.js');
+// The panel entry is versioned (ui/panel-<version>.js); read its name from the packaged app.json.
+const APP_JSON = join(ROOT, 'dist', 'crew-app', 'app.json');
+const APP_ENTRY_NAME = (() => {
+  try {
+    return JSON.parse(readFileSync(APP_JSON, 'utf8')).contributes.panelTabs[0].entry;
+  } catch {
+    return 'panel.js';
+  }
+})();
+const APP_ENTRY = join(ROOT, 'dist', 'crew-app', 'ui', APP_ENTRY_NAME);
 const NOTICE = join(ROOT, 'NOTICE');
 const NODE_MODULES = join(ROOT, 'node_modules');
 
@@ -189,18 +198,18 @@ function main() {
   }
   if (existsSync(APP_ENTRY)) {
     const code = readFileSync(APP_ENTRY, 'utf8');
-    const imports = [...code.matchAll(/from\s+"([^"]+)"/g)].map((match) => match[1]);
+    const imports = [...code.matchAll(/from\s*"([^"]+)"/g)].map((match) => match[1]);
     // Only bare module specifiers: the bundle also contains user-facing strings that start with "from ".
     const isSpecifier = (value) => /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(\/[\w.-]+)*$/i.test(value);
     const specifiers = [...new Set(imports)].filter((specifier) => isSpecifier(specifier) && !specifier.startsWith('.'));
-    console.log(`Bare imports kept in ui/panel.js: ${specifiers.join(', ')}`);
+    console.log(`Bare imports kept in ui/${APP_ENTRY_NAME}: ${specifiers.join(', ')}`);
     for (const required of ['react', '@kirocrew/app-sdk']) {
       if (!specifiers.some((specifier) => specifier === required || specifier.startsWith(`${required}/`))) {
-        problems.push(`ui/panel.js does not import ${required}; the host import map would not be used`);
+        problems.push(`ui/${APP_ENTRY_NAME} does not import ${required}; the host import map would not be used`);
       }
     }
   } else {
-    warnings.push('dist/crew-app/ui/panel.js is missing; the import check was skipped');
+    warnings.push(`dist/crew-app/ui/${APP_ENTRY_NAME} is missing; the import check was skipped`);
   }
 
   // 5. licence compatibility

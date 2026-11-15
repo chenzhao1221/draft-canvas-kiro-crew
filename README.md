@@ -2,7 +2,7 @@
 
 Draft Canvas is an open-source plugin for a local agent chat. It adds a side panel next to the conversation where you edit text the assistant wrote. Version 1 targets **Kiro Crew** only, as a Crew App with id `draft-canvas`.
 
-> **Status: work in progress, not yet installable as a drop-in.** The source is written and type-checks, but packaging (T-48) has not landed, the recorded-traffic tests (T-47) and the reload test (T-49) have not run, and several Crew details are unverified. See [Limits and unverified items](#limits-and-unverified-items).
+> **Status: early but usable on Kiro Crew 0.12.2 (Windows, tested by the author).** Install the packaged app folder, approve its permissions, and it works in daily use. Some Crew details are still unverified; see [Limits and unverified items](#limits-and-unverified-items) and [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) (in Chinese).
 
 ## What it does
 
@@ -21,23 +21,28 @@ The three block formats are described in [`docs/FENCE_SPEC.md`](docs/FENCE_SPEC.
 
 ## Install into Kiro Crew
 
-Requires Kiro Crew 0.12.2 or newer.
+Requires Kiro Crew 0.12.2 or newer, and Node.js 20 to build.
 
-**The source tree cannot be installed as it is.** A Crew App is a folder with an `app.json` and a built `ui/<entry>` module. The step that produces that folder (T-48, WorkBuddy's packaging task) has not landed. Do not copy the TypeScript sources into `~/.kiro/crew/apps`; that will not work.
+1. Build the app folder: `npm install`, then `npm run package:crew`. This writes `dist/crew-app/` (and a zip of it). Do not copy the TypeScript sources into `~/.kiro/crew/apps`.
+2. In the Crew Apps Library, choose "Install from local path" and pick `dist/crew-app`. Enable the app.
+3. **Approve its permissions** on the app's page: `/api/chat/slots` and `/api/chat` (read and send in your chats) and the `slots:user` event scope (new replies show up live). Crew stages new permissions after every Update that adds some; until you approve, the panel says so.
+4. Open a chat. Open **Draft Canvas from the chat side-panel + menu**. Crew has no way to open a panel tab from a plugin, so Draft Canvas cannot open itself.
+5. Install the skill (see below).
 
-The intended path, once a packaged app folder exists:
-
-1. Install the folder from the Crew Apps Library using "Install from local path", or call the Gateway: `POST http://localhost:5476/api/apps/install` with the body `{"source":"<absolute path to the app folder>"}`. Then enable the app.
-2. Open a chat. Open **Draft Canvas from the chat side-panel + menu**. Crew has no way to open a panel tab from a plugin, so Draft Canvas cannot open itself.
-3. Optionally install the skill by hand (see below).
-
-To remove the app, use the Library, or `POST /api/apps/draft-canvas/uninstall`. Crew keeps app data by default, so a reinstall brings your saved working copies back. This is reversible.
-
-These install and uninstall routes come from the research notes in this repository and have not been exercised.
+To remove the app, use the Library. Crew keeps app data by default, so a reinstall brings your saved working copies back.
 
 ### The skill
 
-[`packages/hosts/kiro-crew/skill/draft-fence.md`](packages/hosts/kiro-crew/skill/draft-fence.md) teaches the agent the three block formats. Whether a Crew App can bundle a skill is not verified, so `app.json` does not reference it. Add the file to Crew as a skill or steering file yourself; the notes at the end of the skill file describe the steps. Without it, the panel still works, but the agent may not write drafts in the right format unless you ask.
+[`packages/hosts/kiro-crew/skill/draft-fence.md`](packages/hosts/kiro-crew/skill/draft-fence.md) teaches the agent the block formats. `app.json` does not register it, so install it by hand: create `~/.kiro/crew/skills/draft-fence/SKILL.md` with the file's contents and this front matter at the top, then start a new chat:
+
+```text
+---
+name: draft-fence
+description: Write editable drafts for the Draft Canvas side panel. Use when the user wants prose they will refine, or mentions Draft Canvas; put the text in a draft fence with an id.
+---
+```
+
+Without it the panel still works, but the agent may not use the draft format unless you ask.
 
 ## Using it
 
@@ -48,7 +53,8 @@ These install and uninstall routes come from the research notes in this reposito
 5. **Comments.** Select text in the latest version, type what should change, and click **Add comment**. Nothing is sent yet; the comment joins a list under the editor. You may select text you edited yourself.
 6. Click **Send to the agent**. One message goes out right away: first your edits as a `draft-changelog`, then each comment as a `draft-rewrite` with its instruction. The agent applies the edits, then the comments, and replies with one full new version. (Before 0.1.7 there were two buttons, and a rewrite did not carry your unsent edits.)
 7. **Versions.** Use the pager (‹ and ›, "v2 of 3") to read older versions, **Compare** to see two versions side by side, and **Show my changes** to see your edits against the version they are based on.
-8. **Review changes.** When the agent replies with a new version, **Review changes** shows a per-hunk view. Accept or reject each hunk, or accept or reject all, then click Done.
+8. **New versions.** When the agent replies with a new version, the editor moves to it and a notice says "Updated to version n". Older versions stay in the pager. Only if you edited again after sending, and those edits have not reached the agent, a per-hunk **review** opens instead so they are not lost. You can also open **Review changes** yourself.
+9. **Live updates.** The panel re-reads the chat when a reply finishes, again two seconds later, and every 15 seconds while it is visible.
 
 ### Language
 
@@ -56,7 +62,7 @@ The panel is in English by default and also has Simplified Chinese (zh-CN). A tw
 
 ### After you press Update
 
-Pressing **Update** in the Apps Library copies the new files but does not remount a Draft Canvas tab that is already open (Crew only auto-reloads app UI in dev mode). Close the Draft Canvas tab and open it again from the chat side-panel **+ menu**, or reload the Crew window. From 0.1.3 the panel entry is versioned (`ui/panel-0.1.3.js`) so a remount cannot keep the previous bundle.
+Pressing **Update** in the Apps Library copies the new files but does not remount a Draft Canvas tab that is already open (Crew only auto-reloads app UI in dev mode). Close the Draft Canvas tab and open it again from the chat side-panel **+ menu**, or reload the Crew window. The panel entry is versioned (`ui/panel-<version>.js`) so a remount cannot keep the previous bundle.
 
 If the update changed the app's permissions, Crew asks you to approve them on the app's page. Until you approve, the panel cannot read any chat; from 0.1.4 it says so instead of showing "No drafts yet".
 
