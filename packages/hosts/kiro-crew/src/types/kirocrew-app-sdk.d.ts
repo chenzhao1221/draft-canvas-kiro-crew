@@ -59,6 +59,11 @@ declare module '@kirocrew/app-sdk' {
     version?: string;
     /** Host (Kiro Crew) version, when exposed. */
     hostVersion?: string;
+    /**
+     * The permissions the user has APPROVED (Crew 0.12.2 serves the granted part of the manifest here, so an
+     * update whose new entries are still pending shows them as missing).
+     */
+    permissions?: { api?: readonly string[]; events?: readonly string[] };
   }
 
   export function useAppInfo(): AppInfo;

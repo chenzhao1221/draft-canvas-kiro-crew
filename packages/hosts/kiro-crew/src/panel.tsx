@@ -5,6 +5,7 @@ import { KiroCrewAdapter } from './adapter';
 import type { CrewBindings } from './bindings';
 import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './locale';
 import { readStoredTextStyle, writeStoredTextStyle } from './textStyle';
+import { chatEventsGranted } from './grants';
 
 export { OPEN_HINT };
 
@@ -66,6 +67,7 @@ export default function DraftCanvasTab(): ReactElement {
       onLocaleChange={writeStoredLocale}
       storedTextStyle={storedTextStyle}
       onTextStyleChange={writeStoredTextStyle}
+      liveUpdates={chatEventsGranted(info.permissions?.events)}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );

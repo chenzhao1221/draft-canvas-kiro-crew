@@ -47,6 +47,11 @@ export interface DraftCanvasPanelProps {
   storedTextStyle?: string | null;
   /** Called when the user changes the text size or font, so the host can persist it. */
   onTextStyleChange?: (style: TextStyle) => void;
+  /**
+   * `false` when the host knows new replies will not reach the panel (for Kiro Crew: the chat events
+   * permission is not granted). The panel then shows a warning. `undefined` counts as true.
+   */
+  liveUpdates?: boolean;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -465,6 +470,7 @@ export function DraftCanvasPanel({
   onLocaleChange,
   storedTextStyle,
   onTextStyleChange,
+  liveUpdates,
 }: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -595,6 +601,11 @@ export function DraftCanvasPanel({
       >
         {headerRow}
         <StatusBanners snapshot={snapshot} controller={controller} />
+        {liveUpdates === false ? (
+          <div style={bannerStyle('warning')} role="alert" data-testid="no-live-updates">
+            {t('banner.noLiveUpdates', { host: snapshot.host.info.displayName })}
+          </div>
+        ) : null}
 
         {sessionPicker !== null || drafts.length > 1 ? (
           <div style={styles.row}>

@@ -35,6 +35,8 @@ const en = {
   'banner.window':
     "Only part of this chat's history is available. Older versions may be missing, and version numbers count from the first one that is visible.",
   'banner.memory': 'Unsent changes are kept in memory only and are lost when this panel closes.',
+  'banner.noLiveUpdates':
+    'New replies will not show up here on their own: {host} has not granted Draft Canvas the chat events permission. Approve it on the Apps page, then close this tab and open it again. Until then, switch chats to refresh.',
   'action.retry': 'Retry',
   'action.reload': 'Reload',
   'action.dismiss': 'Dismiss',
@@ -195,6 +197,7 @@ const en = {
   'core.commentMoved': 'A comment points at text that has changed. Remove it and add it again.',
   'core.nothingToSend': 'Nothing to send. Edit the draft or add a comment first.',
   'core.sentToChat': 'Sent to the chat.',
+  'core.newerVersion': 'A newer version arrived. Look at it first, then send again.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -209,6 +212,8 @@ const zhCN: Record<MessageKey, string> = {
     '你的修改会在你发送消息时交给智能体。重新加载后，这些修改是否仍保留在已保存的对话历史中，目前尚未在 {host} 上得到确认，请不要依赖它们出现在历史记录里。',
   'banner.window': '只能获取到这段对话的部分历史。较早的版本可能缺失，版本号从可见的第一个版本开始计数。',
   'banner.memory': '未发送的修改只保存在内存中，关闭此面板后会丢失。',
+  'banner.noLiveUpdates':
+    '新回复不会自动显示：{host} 还没批准 Draft Canvas 的对话事件权限。请到应用页批准，然后关掉这个标签重新打开。批准之前，切换一下对话可以刷新。',
   'action.retry': '重试',
   'action.reload': '重新加载',
   'action.dismiss': '关闭',
@@ -353,6 +358,7 @@ const zhCN: Record<MessageKey, string> = {
   'core.commentMoved': '有一条意见对应的文字已经被改掉了。请删掉这条意见，重新添加。',
   'core.nothingToSend': '没有可发送的内容。请先修改草稿或添加意见。',
   'core.sentToChat': '已发送到对话。',
+  'core.newerVersion': 'AI 已经出了更新的版本。请先看一下新版，再发送。',
 };
 
 const TABLES: Record<Locale, Record<MessageKey, string>> = { en, 'zh-CN': zhCN };

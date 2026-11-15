@@ -533,6 +533,25 @@ export class DraftSessionController {
       return fail('unavailable', 'The chat host does not support this action.');
     }
 
+    // 0. Re-read the chat first. If live updates were missed (no event grant, a dropped socket), the edits
+    //    may sit on a version that is no longer the latest; sending them would overwrite the agent's newer
+    //    text. A newer version opens the usual review against the user's edits, and nothing is sent.
+    const involved = new Set<string>([...this.workingCopies.keys(), ...input.comments.map((c) => c.draftId)]);
+    const latestBefore = new Map<string, number>();
+    for (const id of involved) latestBefore.set(id, getLatestVersion(this.store, id)?.n ?? 0);
+    this.staging = true;
+    try {
+      await this.loadSession({ kind: 'current' });
+    } finally {
+      this.staging = false;
+    }
+    if (this.session?.sessionId !== session.sessionId) return fail('no_session', 'No active chat.');
+    for (const [id, before] of latestBefore) {
+      if ((getLatestVersion(this.store, id)?.n ?? 0) > before) {
+        return fail('newer_version', 'A newer version arrived. Look at it first, then send again.');
+      }
+    }
+
     // 1. Edits. Every draft with a working copy whose changelog can be built, sent or not: repeating an
     //    already sent changelog is harmless (the last one per id wins) and keeps this message complete.
     const changelogs = new Map<string, { text: string; hash: string; to: number }>();

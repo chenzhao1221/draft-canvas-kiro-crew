@@ -266,6 +266,12 @@ describe('panel in Chinese', () => {
     expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
   });
 
+  it('warns that new replies will not show up when the host says live updates are off', async () => {
+    render(<DraftCanvasPanel adapter={new UiFakeHost()} locale="zh-CN" liveUpdates={false} />);
+    await waitFor(() => expect(screen.getByTestId('no-live-updates')).toBeDefined());
+    expect(screen.getByTestId('no-live-updates').textContent).toContain('新回复不会自动显示');
+  });
+
   it('asks for the permission grant instead of showing "no drafts" when the host refuses', async () => {
     class DeniedHost extends UiFakeHost {
       override async getActiveSession(): Promise<never> {

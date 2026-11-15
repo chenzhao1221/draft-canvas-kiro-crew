@@ -155,6 +155,7 @@ export type DraftSendStatus =
   | 'nothing_to_send'
   | 'blocked' // a changelog cannot be expressed (marker line)
   | 'stale_base'
+  | 'newer_version' // the re-read before sending found a version the panel had not shown yet
   | 'comment_moved' // the commented text was edited away
   | 'empty_instruction'
   | 'too_large'

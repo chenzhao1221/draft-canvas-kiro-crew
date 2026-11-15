@@ -1096,3 +1096,21 @@ describe('sendAll: edits and comments in one message (0.1.7)', () => {
     expect((await harness.controller.sendAll({ comments: [] })).status).toBe('nothing_to_send');
   });
 });
+
+describe('sendAll re-reads the chat first (0.1.8)', () => {
+  it('sends nothing when a version the panel missed is in the history, and opens the review', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    harness.controller.edit('d', EDITED);
+    // The agent replied, but no event reached the panel (for example, no event grant).
+    harness.host.transcript.get(SESSION)?.push(draftMessage('a2', `${BASE}\nA line the agent added.`));
+    const result = await harness.controller.sendAll({ comments: [] });
+    expect(result.status).toBe('newer_version');
+    expect(harness.host.sent).toHaveLength(0);
+    const draft = draftOf(harness.controller.getSnapshot() as SessionSnapshot);
+    expect(draft?.versions).toHaveLength(2);
+    // The edits now sit on an older version: the panel shows the stale banner with "Review against latest".
+    expect(draft?.status).toBe('stale-base');
+    expect(draft?.staleReason).toBe('newer_version');
+  });
+});
