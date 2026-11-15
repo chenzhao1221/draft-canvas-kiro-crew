@@ -106,6 +106,9 @@ describe('panel: one send for edits and comments', () => {
     fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Say it warmer.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
     await waitFor(() => expect(screen.getByTestId('comment-list').textContent).toContain('Say it warmer.'));
+    // Adding the comment drops the selection, so the comment box closes.
+    expect(editorView().state.selection.main.empty).toBe(true);
+    expect(screen.queryByTestId('comment-popover')).toBeNull();
 
     fireEvent.click(sendButton());
     await waitFor(() => expect(host.sent).toHaveLength(1));

@@ -25,6 +25,8 @@ export interface DraftEditorProps {
   onSelectionChange?: (range: SelectionRange | null) => void;
   /** Accessible label of the editing surface. */
   label?: string;
+  /** Changing this number collapses the selection to its end (the panel bumps it after adding a comment). */
+  clearSelectionSignal?: number;
 }
 
 /** The editor selection as an ADAPTER_INTERFACE section 12 range: 1-based lines, code-point offsets. */
@@ -131,6 +133,16 @@ export function DraftEditor(props: DraftEditorProps): ReactElement {
   useEffect(() => {
     viewRef.current?.dispatch({ effects: accessRef.current.reconfigure(accessMode(readOnly)) });
   }, [readOnly, docKey, lang]);
+
+  // Collapse the selection on request; the update listener then reports `null` to the parent.
+  const clearSignal = props.clearSelectionSignal;
+  useEffect(() => {
+    if (clearSignal === undefined || clearSignal === 0) return;
+    const view = viewRef.current;
+    if (view === null) return;
+    const head = view.state.selection.main.to;
+    view.dispatch({ selection: { anchor: head } });
+  }, [clearSignal]);
 
   // The selection belongs to this editor instance; clear it for the parent when the editor goes away.
   useEffect(

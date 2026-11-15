@@ -225,6 +225,15 @@ function DraftBody({
   onSent,
 }: DraftBodyProps): ReactElement {
   const { t } = useI18n();
+  // Bumped after a comment is added, so the editor drops the selection and the comment box closes.
+  const [clearSelectionSignal, setClearSelectionSignal] = useState(0);
+  const addComment = useCallback(
+    (comment: DraftComment) => {
+      onAddComment(comment);
+      setClearSelectionSignal((n) => n + 1);
+    },
+    [onAddComment],
+  );
   const total = draft.versions.length;
   const latest = draft.versions[total - 1];
   const shownN = view.version ?? total;
@@ -422,6 +431,7 @@ function DraftBody({
         label={t('view.latestVersion', { title: draftLabel(draft) })}
         onChange={onEdit}
         onSelectionChange={onSelectionChange}
+        clearSelectionSignal={clearSelectionSignal}
       />
     );
   } else {
@@ -445,7 +455,7 @@ function DraftBody({
       {staleBanner}
       {main}
       {showSelection && selection !== null ? (
-        <CommentPopover draft={draft} range={selection} mode={snapshot.rewrite} onAdd={onAddComment} />
+        <CommentPopover draft={draft} range={selection} mode={snapshot.rewrite} onAdd={addComment} />
       ) : null}
       {latest !== undefined && draft.review === undefined ? (
         <StagingBar
