@@ -4,7 +4,12 @@ import { DraftCanvasPanel } from '@draft-canvas/ui';
 import { KiroCrewAdapter } from './adapter';
 import type { CrewBindings } from './bindings';
 import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './locale';
-import { readStoredTextStyle, writeStoredTextStyle } from './textStyle';
+import {
+  readStoredDismissedBanners,
+  readStoredTextStyle,
+  writeStoredDismissedBanners,
+  writeStoredTextStyle,
+} from './textStyle';
 import { chatEventsGranted } from './grants';
 
 /** Safety net: re-read the chat every 15 s while the tab is visible, in case a push was lost or early. */
@@ -53,6 +58,7 @@ export default function DraftCanvasTab(): ReactElement {
   // Language: the user's stored toggle choice is read once; the panel resolves the rest (see locale.ts).
   const storedLocale = useMemo(() => readStoredLocale(), []);
   const storedTextStyle = useMemo(() => readStoredTextStyle(), []);
+  const storedDismissedBanners = useMemo(() => readStoredDismissedBanners(), []);
 
   // The three frames the adapter turns into HostEvents. The hooks unsubscribe on cleanup.
   useAppEvents('chat_chunk', (payload) => adapter.handleFrame('chat_chunk', payload));
@@ -72,6 +78,8 @@ export default function DraftCanvasTab(): ReactElement {
       onTextStyleChange={writeStoredTextStyle}
       liveUpdates={chatEventsGranted(info.permissions?.events)}
       refreshIntervalMs={REFRESH_INTERVAL_MS}
+      storedDismissedBanners={storedDismissedBanners}
+      onDismissedBannersChange={writeStoredDismissedBanners}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );

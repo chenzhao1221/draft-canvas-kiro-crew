@@ -24,6 +24,22 @@ function Banner({
   );
 }
 
+/** Banners the user may close for good: they describe how the host works, not something to act on. */
+export const DISMISSIBLE_BANNERS = ['fidelity', 'window'] as const;
+export type DismissibleBanner = (typeof DISMISSIBLE_BANNERS)[number];
+
+/** Reads a stored list of closed banners (JSON array); anything unknown is dropped. */
+export function parseDismissedBanners(value: string | null | undefined): Set<DismissibleBanner> {
+  if (value === null || value === undefined || value === '') return new Set();
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((k): k is DismissibleBanner => (DISMISSIBLE_BANNERS as readonly unknown[]).includes(k)));
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * Banners for state that concerns the whole panel (design section 6, item 1): connection and loading
  * state, transcript fidelity, history window and where working copies are kept. Banners for one draft
@@ -32,12 +48,18 @@ function Banner({
 export function StatusBanners({
   snapshot,
   controller,
+  dismissed,
+  onDismiss,
 }: {
   snapshot: SessionSnapshot;
   controller: DraftSessionController;
+  dismissed?: ReadonlySet<DismissibleBanner>;
+  onDismiss?: (banner: DismissibleBanner) => void;
 }): ReactElement | null {
   const { t } = useI18n();
   const items: ReactElement[] = [];
+  const closeAction = (banner: DismissibleBanner): { label: string; onClick: () => void } | undefined =>
+    onDismiss === undefined ? undefined : { label: t('action.dismiss'), onClick: () => onDismiss(banner) };
 
   if (snapshot.phase === 'connecting') {
     items.push(
@@ -73,17 +95,19 @@ export function StatusBanners({
     );
   }
 
-  if (snapshot.fidelity === 'context-only') {
+  if (snapshot.fidelity === 'context-only' && dismissed?.has('fidelity') !== true) {
+    const action = closeAction('fidelity');
     items.push(
-      <Banner key="fidelity" level="warning">
+      <Banner key="fidelity" level="warning" {...(action !== undefined ? { action } : {})}>
         {t('banner.fidelity', { host: snapshot.host.info.displayName })}
       </Banner>,
     );
   }
 
-  if (snapshot.completeness === 'window') {
+  if (snapshot.completeness === 'window' && dismissed?.has('window') !== true) {
+    const action = closeAction('window');
     items.push(
-      <Banner key="window" level="info">
+      <Banner key="window" level="info" {...(action !== undefined ? { action } : {})}>
         {t('banner.window')}
       </Banner>,
     );

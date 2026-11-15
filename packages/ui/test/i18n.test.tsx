@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DraftSessionController, HostAdapterError } from '@draft-canvas/core';
 import {
@@ -264,6 +264,28 @@ describe('panel in Chinese', () => {
     render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
     await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
     expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
+  });
+
+  it('closes the history-window banner for good and shows notices above the editor (0.1.11)', async () => {
+    const saved: string[] = [];
+    const host = new UiFakeHost({ messages: [assistantMessage('a1', draftReply('d1', 'Text.'))] });
+    (host as unknown as { getHistory: UiFakeHost['getHistory'] }).getHistory = async () => ({
+      messages: [assistantMessage('a1', draftReply('d1', 'Text.'))],
+      completeness: 'window',
+    });
+    render(<DraftCanvasPanel adapter={host} onDismissedBannersChange={(json) => saved.push(json)} />);
+    await waitFor(() => expect(screen.getByText(/Only part of this chat's history is available/)).toBeDefined());
+    const banner = screen.getByText(/Only part of this chat's history is available/).closest('div') as HTMLElement;
+    fireEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByText(/Only part of this chat's history is available/)).toBeNull());
+    expect(saved.at(-1)).toBe('["window"]');
+  });
+
+  it('keeps a closed banner closed on the next mount', async () => {
+    const host = new UiFakeHost({ messages: [assistantMessage('a1', draftReply('d1', 'Text.'))], capabilities: {} });
+    render(<DraftCanvasPanel adapter={host} storedDismissedBanners='["fidelity"]' />);
+    await waitFor(() => expect(screen.getByTestId('draft-editor')).toBeDefined());
+    expect(screen.queryByText(/Your changes go to the agent when you send your message/)).toBeNull();
   });
 
   it('warns that new replies will not show up when the host says live updates are off', async () => {

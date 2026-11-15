@@ -31,3 +31,24 @@ export function writeStoredTextStyle(style: TextStyle, storage: LocaleStorage | 
     // The choice then lasts until the panel closes.
   }
 }
+
+/** `localStorage` key of the panel banners the user closed (JSON array, e.g. `["fidelity","window"]`). */
+export const DISMISSED_BANNERS_STORAGE_KEY = 'draft-canvas:v1:dismissed-banners';
+
+export function readStoredDismissedBanners(storage: LocaleStorage | null = defaultStorage()): string | null {
+  if (storage === null) return null;
+  try {
+    return storage.getItem(DISMISSED_BANNERS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredDismissedBanners(json: string, storage: LocaleStorage | null = defaultStorage()): void {
+  if (storage === null) return;
+  try {
+    storage.setItem(DISMISSED_BANNERS_STORAGE_KEY, json);
+  } catch {
+    // Closed until the panel closes.
+  }
+}

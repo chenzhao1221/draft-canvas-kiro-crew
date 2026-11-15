@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
 import type { DraftComment, DraftSessionController, DraftState, HostAdapter, SelectionRange, SessionSnapshot } from '@draft-canvas/core';
-import { NoticeList, StatusBanners } from './Banners';
+import { NoticeList, StatusBanners, parseDismissedBanners, type DismissibleBanner } from './Banners';
 import { DraftEditor } from './DraftEditor';
 import { I18nContext, createI18n, parseLocale, resolveLocale, useI18n, type Locale, type MessageKey } from './i18n';
 import { MergeCompare } from './MergeCompare';
@@ -54,6 +54,10 @@ export interface DraftCanvasPanelProps {
   liveUpdates?: boolean;
   /** Re-read the current chat this often while visible, in ms (safety net for lost pushes). Off when absent. */
   refreshIntervalMs?: number;
+  /** Banners the user closed earlier (JSON array from `onDismissedBannersChange`); read once, on mount. */
+  storedDismissedBanners?: string | null;
+  /** Called with the JSON array of closed banners, so the host can persist it. */
+  onDismissedBannersChange?: (json: string) => void;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -474,8 +478,22 @@ export function DraftCanvasPanel({
   onTextStyleChange,
   liveUpdates,
   refreshIntervalMs,
+  storedDismissedBanners,
+  onDismissedBannersChange,
 }: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active, refreshIntervalMs);
+  const [dismissedBanners, setDismissedBanners] = useState(() => parseDismissedBanners(storedDismissedBanners));
+  const dismissBanner = useCallback(
+    (banner: DismissibleBanner) => {
+      setDismissedBanners((current) => {
+        const next = new Set(current);
+        next.add(banner);
+        onDismissedBannersChange?.(JSON.stringify([...next]));
+        return next;
+      });
+    },
+    [onDismissedBannersChange],
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, DraftView>>({});
   const [selection, setSelection] = useState<SelectionRange | null>(null);
@@ -603,7 +621,8 @@ export function DraftCanvasPanel({
         aria-hidden={active === false ? true : undefined}
       >
         {headerRow}
-        <StatusBanners snapshot={snapshot} controller={controller} />
+        <StatusBanners snapshot={snapshot} controller={controller} dismissed={dismissedBanners} onDismiss={dismissBanner} />
+        <NoticeList notices={snapshot.notices} controller={controller} />
         {liveUpdates === false ? (
           <div style={bannerStyle('warning')} role="alert" data-testid="no-live-updates">
             {t('banner.noLiveUpdates', { host: snapshot.host.info.displayName })}
@@ -671,8 +690,6 @@ export function DraftCanvasPanel({
             onSent={clearComments}
           />
         )}
-
-        <NoticeList notices={snapshot.notices} controller={controller} />
       </div>
     </I18nContext.Provider>
   );
