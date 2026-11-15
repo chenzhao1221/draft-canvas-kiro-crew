@@ -50,10 +50,14 @@ function accessMode(readOnly: boolean): Extension {
 }
 
 const baseTheme = EditorView.theme({
-  '&': { fontSize: 'var(--dc-editor-font-size, 13px)', background: 'transparent', color: 'inherit' },
-  '.cm-content': { padding: '6px 4px', fontFamily: 'inherit' },
+  '&': { fontSize: 'var(--dc-editor-font-size, 16px)', background: 'transparent', color: 'inherit' },
+  '.cm-content': { padding: '16px 20px', fontFamily: 'inherit', lineHeight: '1.8', caretColor: 'var(--dc-accent, #4567AA)' },
   '.cm-scroller': { fontFamily: 'var(--dc-editor-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)' },
+  '.cm-line': { padding: '0' },
   '&.cm-focused': { outline: 'none' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
+    background: 'color-mix(in srgb, var(--dc-accent, #4567AA) 22%, transparent) !important',
+  },
 });
 
 /** CodeMirror 6 view wrapped for React. Text flows in through `text`, edits flow out through `onChange`. */

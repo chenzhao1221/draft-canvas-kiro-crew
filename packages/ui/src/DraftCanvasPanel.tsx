@@ -86,6 +86,13 @@ const STALE_KEY: Record<NonNullable<DraftState['staleReason']>, MessageKey> = {
   newer_version: 'stale.newer_version',
 };
 
+/** Badge colour per status: edits not yet sent stand out, sent ones stay neutral. */
+const STATUS_TONE: Partial<Record<DraftState['status'], CSSProperties>> = {
+  dirty: styles.badgeWarning,
+  'staged-stale': styles.badgeWarning,
+  'stale-base': styles.badgeDanger,
+};
+
 function sameRange(a: SelectionRange | null, b: SelectionRange | null): boolean {
   if (a === null || b === null) return a === b;
   return (
@@ -292,7 +299,10 @@ function DraftBody({
         </span>
       ) : null}
       {statusLabel !== null ? (
-        <span style={styles.badge} data-testid="status-badge">
+        <span style={{ ...styles.badge, ...(STATUS_TONE[draft.status] ?? {}) }} data-testid="status-badge">
+          {draft.status === 'dirty' || draft.status === 'staged-stale' ? (
+            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 3, background: 'currentColor' }} />
+          ) : null}
           {statusLabel}
         </span>
       ) : null}

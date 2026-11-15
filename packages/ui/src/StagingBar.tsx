@@ -143,35 +143,42 @@ export function StagingBar({
       ) : null}
 
       {comments.length > 0 ? (
-        <div style={styles.box} data-testid="comment-list">
-          <div style={styles.title}>{t('comment.list', { n: comments.length })}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="comment-list">
+          <div style={styles.row}>
+            <span style={styles.sectionTitle}>{t('comment.list', { n: comments.length })}</span>
+            <span style={styles.spacer} />
+            <span style={styles.label}>{t('comment.hint')}</span>
+          </div>
           {comments.map((comment, index) => (
             <div
               key={`${comment.draftId}:${index}`}
               style={{
-                ...styles.row,
-                flexWrap: 'nowrap',
-                ...(result?.commentIndex === index ? { outline: '1px solid var(--dc-warn-border, rgba(202,138,4,0.7))' } : {}),
+                ...styles.box,
+                ...(result?.commentIndex === index ? { borderColor: 'var(--dc-warning, #A87430)' } : {}),
               }}
             >
-              <span style={{ ...styles.spacer, minWidth: 0 }}>
-                {drafts.length > 1 ? <span style={styles.muted}>{labelOf(comment.draftId)} · </span> : null}
-                <span style={styles.muted}>「{shorten(comment.quote)}」</span> {comment.instruction}
-              </span>
-              <button
-                type="button"
-                style={styles.buttonSmall}
-                aria-label={t('comment.remove')}
-                title={t('comment.remove')}
-                onClick={() => onRemoveComment(index)}
-              >
-                ×
-              </button>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                <div style={{ ...styles.quote, flex: 1, minWidth: 0 }}>
+                  {drafts.length > 1 ? <span>{labelOf(comment.draftId)} · </span> : null}
+                  {shorten(comment.quote, 80)}
+                </div>
+                <button
+                  type="button"
+                  style={styles.buttonGhost}
+                  aria-label={t('comment.remove')}
+                  title={t('comment.remove')}
+                  onClick={() => onRemoveComment(index)}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={{ fontSize: 14, lineHeight: 1.6, paddingLeft: 4 }}>{comment.instruction}</div>
             </div>
           ))}
         </div>
       ) : null}
 
+      <div style={styles.bottomBar}>
       <div style={styles.row}>
         <button
           type="button"
@@ -194,7 +201,7 @@ export function StagingBar({
         ) : null}
         <span style={styles.spacer} />
         {hasChanges && !confirmingDiscard ? (
-          <button type="button" style={styles.button} onClick={() => setConfirmingDiscard(true)}>
+          <button type="button" style={styles.buttonDanger} onClick={() => setConfirmingDiscard(true)}>
             {t('stage.discard')}
           </button>
         ) : null}
@@ -203,7 +210,7 @@ export function StagingBar({
             <span style={styles.muted}>{t('stage.discardConfirm')}</span>
             <button
               type="button"
-              style={styles.button}
+              style={styles.buttonDanger}
               onClick={() => {
                 setConfirmingDiscard(false);
                 setResult(null);
@@ -224,6 +231,7 @@ export function StagingBar({
           {msg(result.message)}
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

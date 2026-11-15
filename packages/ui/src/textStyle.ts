@@ -14,8 +14,8 @@ export interface TextStyle {
 export const MIN_FONT_SIZE = 12;
 export const MAX_FONT_SIZE = 24;
 
-/** The look before 0.1.5: 13 px monospace. */
-export const DEFAULT_TEXT_STYLE: TextStyle = { size: 13, font: 'mono' };
+/** The default look from 0.1.12: 16 px Hei (sans-serif CJK), as in the panel design. */
+export const DEFAULT_TEXT_STYLE: TextStyle = { size: 16, font: 'hei' };
 
 /** Font stacks per choice, Windows and macOS names first, then common Linux CJK fonts, then the generic family. */
 export const FONT_STACKS: Record<EditorFont, string> = {

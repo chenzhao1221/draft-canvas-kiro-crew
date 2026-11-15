@@ -1,6 +1,6 @@
 import { useMemo, useRef, type ReactElement } from 'react';
 import { useAppApi, useAppEvents, useAppInfo, useChatLauncher, useTheme } from '@kirocrew/app-sdk';
-import { DraftCanvasPanel } from '@draft-canvas/ui';
+import { DARK_THEME_VARIABLES, DraftCanvasPanel } from '@draft-canvas/ui';
 import { KiroCrewAdapter } from './adapter';
 import type { CrewBindings } from './bindings';
 import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './locale';
@@ -17,11 +17,8 @@ const REFRESH_INTERVAL_MS = 15_000;
 
 export { OPEN_HINT };
 
-/** CSS variable overrides for dark mode; the UI package falls back to neutral colors otherwise. */
-const DARK_VARIABLES: Record<string, string> = {
-  '--dc-accent': '#60a5fa',
-  '--dc-accent-fg': '#0b1220',
-};
+/** Dark palette of the panel design; the light one is the UI package's default. */
+const DARK_VARIABLES: Record<string, string> = DARK_THEME_VARIABLES;
 
 /**
  * Panel tab entry (`contributes.panelTabs[].entry`, design section 7.1). The host mounts the default export.

@@ -339,10 +339,10 @@ describe('text size and font', () => {
     ]);
   });
 
-  it('falls back to 13 px monospace for a missing or broken stored value', () => {
+  it('falls back to 16 px Hei for a missing or broken stored value', () => {
     expect(parseTextStyle(null)).toEqual(DEFAULT_TEXT_STYLE);
     expect(parseTextStyle('{not json')).toEqual(DEFAULT_TEXT_STYLE);
-    expect(parseTextStyle('{"size": 99, "font": "comic"}')).toEqual({ size: 24, font: 'mono' });
+    expect(parseTextStyle('{"size": 99, "font": "comic"}')).toEqual({ size: 24, font: 'hei' });
     expect(parseTextStyle(serializeTextStyle({ size: 16, font: 'song' }))).toEqual({ size: 16, font: 'song' });
   });
 });
