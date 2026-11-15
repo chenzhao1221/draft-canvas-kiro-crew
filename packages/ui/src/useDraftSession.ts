@@ -17,11 +17,18 @@ const noSnapshot = (): SessionSnapshot | null => null;
  * sequence never reuses a disposed controller. `active` is forwarded to the controller, which
  * stops publishing while the panel is hidden and catches up once when it is shown again.
  */
-export function useDraftSession(adapter: HostAdapter, active: boolean | undefined): DraftSession {
+export function useDraftSession(
+  adapter: HostAdapter,
+  active: boolean | undefined,
+  refreshIntervalMs?: number,
+): DraftSession {
   const [controller, setController] = useState<DraftSessionController | null>(null);
 
   useEffect(() => {
-    const created = new DraftSessionController({ adapter });
+    const created = new DraftSessionController({
+      adapter,
+      ...(refreshIntervalMs !== undefined ? { refreshIntervalMs } : {}),
+    });
     setController(created);
     void created.start();
     // Pending working-copy saves are debounced; make sure they land when the page goes away.
@@ -34,7 +41,7 @@ export function useDraftSession(adapter: HostAdapter, active: boolean | undefine
       setController(null);
       void created.dispose();
     };
-  }, [adapter]);
+  }, [adapter, refreshIntervalMs]);
 
   useEffect(() => {
     if (controller !== null) void controller.setActive(active);

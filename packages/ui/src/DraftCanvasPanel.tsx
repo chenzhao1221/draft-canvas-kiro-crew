@@ -52,6 +52,8 @@ export interface DraftCanvasPanelProps {
    * permission is not granted). The panel then shows a warning. `undefined` counts as true.
    */
   liveUpdates?: boolean;
+  /** Re-read the current chat this often while visible, in ms (safety net for lost pushes). Off when absent. */
+  refreshIntervalMs?: number;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -471,8 +473,9 @@ export function DraftCanvasPanel({
   storedTextStyle,
   onTextStyleChange,
   liveUpdates,
+  refreshIntervalMs,
 }: DraftCanvasPanelProps): ReactElement {
-  const { controller, snapshot } = useDraftSession(adapter, active);
+  const { controller, snapshot } = useDraftSession(adapter, active, refreshIntervalMs);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, DraftView>>({});
   const [selection, setSelection] = useState<SelectionRange | null>(null);

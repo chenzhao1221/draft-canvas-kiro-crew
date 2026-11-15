@@ -39,6 +39,8 @@ export interface KiroCrewAdapterOptions {
   storageBackend?: KeyValueStorage;
   /** Clock for "first seen" timestamps. Defaults to `Date.now`. */
   now?: () => number;
+  /** Delay of the second re-read after `chat_done`, in ms. Default 2000; 0 turns it off (tests). */
+  rereadDelayMs?: number;
   /**
    * V-5. Builds the JSON body of `POST /api/chat` for `sendNow`. The real body was never recorded, so the
    * default is {@link defaultPostChatBody}. Override it once the body is confirmed against recorded traffic.
@@ -80,6 +82,7 @@ export class KiroCrewAdapter implements HostAdapter {
 
   private readonly bindings: CrewBindings;
   private readonly now: () => number;
+  private readonly rereadDelayMs: number;
   private readonly postChatBody: (slotKey: string, text: string) => unknown;
   private readonly listeners = new Set<(event: HostEvent) => void>();
   private readonly firstSeen = new Map<string, string>();
@@ -98,6 +101,7 @@ export class KiroCrewAdapter implements HostAdapter {
   constructor(options: KiroCrewAdapterOptions) {
     this.bindings = options.bindings;
     this.now = options.now ?? (() => Date.now());
+    this.rereadDelayMs = options.rereadDelayMs ?? 2000;
     this.postChatBody = options.postChatBody ?? defaultPostChatBody;
     this.slot = options.bindings.slotKey;
     this.storage = new LocalStorageWorkingCopies(options.storageBackend);
@@ -262,6 +266,10 @@ export class KiroCrewAdapter implements HostAdapter {
       }
       case 'done':
         this.enqueue(() => this.completeAssistant(slot, frame));
+        // `chat_done` carries no text in Crew 0.12.2, and it may arrive before the reply is stored. Re-read
+        // the whole chat now and once more a moment later, as switching chats does.
+        this.enqueue(async () => this.requestReread(slot));
+        this.laterReread(slot);
         return;
       case 'message':
         if (frame.role === 'assistant') this.enqueue(() => this.completeAssistant(slot, frame));
@@ -338,6 +346,17 @@ export class KiroCrewAdapter implements HostAdapter {
   }
 
   // ------------------------------------------------------------------ helpers
+
+  private requestReread(slot: string): void {
+    if (this.disposed || (this.slot ?? this.attached) !== slot) return;
+    this.emit({ type: 'history_reset', sessionId: slot });
+  }
+
+  /** One delayed re-read for a reply that is stored after its `chat_done`. */
+  private laterReread(slot: string): void {
+    if (this.rereadDelayMs <= 0) return;
+    setTimeout(() => this.requestReread(slot), this.rereadDelayMs);
+  }
 
   private enqueue(task: () => Promise<void>): void {
     this.chain = this.chain.then(task).catch((err: unknown) => {

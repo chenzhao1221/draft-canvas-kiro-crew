@@ -7,6 +7,9 @@ import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './lo
 import { readStoredTextStyle, writeStoredTextStyle } from './textStyle';
 import { chatEventsGranted } from './grants';
 
+/** Safety net: re-read the chat every 15 s while the tab is visible, in case a push was lost or early. */
+const REFRESH_INTERVAL_MS = 15_000;
+
 export { OPEN_HINT };
 
 /** CSS variable overrides for dark mode; the UI package falls back to neutral colors otherwise. */
@@ -68,6 +71,7 @@ export default function DraftCanvasTab(): ReactElement {
       storedTextStyle={storedTextStyle}
       onTextStyleChange={writeStoredTextStyle}
       liveUpdates={chatEventsGranted(info.permissions?.events)}
+      refreshIntervalMs={REFRESH_INTERVAL_MS}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );

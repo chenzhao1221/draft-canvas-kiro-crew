@@ -22,6 +22,7 @@ function make(options: { slotKey?: string | null; hostVersion?: string } = {}) {
   const adapter = new KiroCrewAdapter({
     bindings,
     now: () => Date.parse('2026-01-01T00:00:00.000Z'),
+    rereadDelayMs: 0,
   });
   const events: HostEvent[] = [];
   adapter.subscribe((event) => events.push(event));
@@ -204,7 +205,24 @@ describe('frames', () => {
     adapter.handleFrame('chat_done', { slot: SLOT, message_id: 'a1' });
     await settle();
 
-    expect(events.map((event) => event.type)).toEqual(['assistant_chunk', 'assistant_chunk', 'assistant_done', 'history_reset']);
+    expect(events.map((event) => event.type)).toEqual([
+      'assistant_chunk',
+      'assistant_chunk',
+      'assistant_done',
+      'history_reset', // the streamed id differed
+      'history_reset', // the re-read every chat_done asks for (0.1.10)
+    ]);
+  });
+
+  it('asks for a full re-read on chat_done even when history still ends with an old reply (0.1.10)', async () => {
+    const { adapter, bindings, events } = await connected({ slotKey: SLOT });
+    // The reply is not stored yet when chat_done arrives: history still ends with the previous one.
+    bindings.api.on(slotRoute(SLOT), {
+      messages: [{ id: 'a0', role: 'assistant', text: 'Previous reply.', created_at: '2026-01-01T00:00:00.000Z' }],
+    });
+    adapter.handleFrame('chat_done', { slot: SLOT });
+    await settle();
+    expect(events.some((event) => event.type === 'history_reset' && event.sessionId === SLOT)).toBe(true);
   });
 
   it('emits one user_message for a user chat_message', async () => {

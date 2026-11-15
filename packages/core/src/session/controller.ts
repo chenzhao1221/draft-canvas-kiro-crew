@@ -68,6 +68,8 @@ export interface DraftSessionControllerOptions {
   storage?: WorkingCopyStorage;
   /** Debounce for working-copy saves, per draft. Default 500 ms. */
   saveDebounceMs?: number;
+  /** Re-read the current chat this often while visible (a safety net for lost pushes). Off when absent. */
+  refreshIntervalMs?: number;
 }
 
 export type RewriteCheck = { ok: true } | { ok: false; status: RewriteResult['status']; message: string };
@@ -201,6 +203,26 @@ export class DraftSessionController {
     this.storage = provided ?? new MemoryWorkingCopyStorage();
     this.storageMode = provided === undefined ? 'memory' : 'host';
     this.fidelity = this.adapter.capabilities.canRewritePersistedUserMessage ? 'persisted' : 'context-only';
+    this.refreshIntervalMs = options.refreshIntervalMs;
+  }
+
+  private readonly refreshIntervalMs: number | undefined;
+  private cancelRefresh: (() => void) | null = null;
+
+  /**
+   * Safety net for hosts whose push events can be lost or arrive before the message is stored: re-reads the
+   * current chat every `refreshIntervalMs` while the panel is visible and nothing else is loading.
+   */
+  private scheduleRefresh(): void {
+    if (this.cancelRefresh !== null || this.refreshIntervalMs === undefined || this.disposed) return;
+    this.cancelRefresh = this.clock.setTimer(() => {
+      this.cancelRefresh = null;
+      if (this.disposed) return;
+      if (this.active !== false && this.session !== null && this.buffer === null && !this.staging) {
+        void this.loadSession({ kind: 'current' });
+      }
+      this.scheduleRefresh();
+    }, this.refreshIntervalMs);
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -227,6 +249,10 @@ export class DraftSessionController {
     if (this.disposed) return;
     this.disposed = true;
     this.epoch += 1;
+    if (this.cancelRefresh !== null) {
+      this.cancelRefresh();
+      this.cancelRefresh = null;
+    }
     if (this.unsubscribeHost !== null) {
       this.unsubscribeHost();
       this.unsubscribeHost = null;
@@ -545,6 +571,7 @@ export class DraftSessionController {
     } finally {
       this.staging = false;
     }
+    // A version found by the re-read before sending opens the review (unsent edits) or moves the editor on.
     if (this.session?.sessionId !== session.sessionId) return fail('no_session', 'No active chat.');
     for (const [id, before] of latestBefore) {
       if ((getLatestVersion(this.store, id)?.n ?? 0) > before) {
@@ -779,6 +806,7 @@ export class DraftSessionController {
       this.unsubscribeHost = this.adapter.subscribe((event) => this.onHostEvent(event));
     }
     await this.loadSession({ kind: 'active' });
+    this.scheduleRefresh();
   }
 
   /** Steps 4 and 5 of the lifecycle: determine the session, fetch history, rebuild, load working copies. */
@@ -874,6 +902,12 @@ export class DraftSessionController {
     completeness: HistoryCompleteness,
     stored: Map<string, WorkingCopy> | null,
   ): void {
+    // On a re-read of the same chat, versions that were missed (a lost push, a push that came before the
+    // message was stored, the periodic refresh) are handled like a pushed version once the rebuild is done.
+    const latestBefore = new Map<string, number>();
+    if (stored === null) {
+      for (const id of this.store.order) latestBefore.set(id, getLatestVersion(this.store, id)?.n ?? 0);
+    }
     const rebuilt = rebuild(messages);
     this.store = rebuilt.store;
     this.completeness = completeness;
@@ -907,6 +941,10 @@ export class DraftSessionController {
     for (const unclosed of rebuilt.unclosed) this.addUnclosedNotice(unclosed.draftId);
 
     // A rewrite that was answered while we were not looking: open the review now.
+    for (const [id, before] of latestBefore) {
+      const latest = getLatestVersion(this.store, id);
+      if (latest !== undefined && before > 0 && latest.n > before) this.onNewVersion(latest);
+    }
     for (const [id, pending] of [...this.pendingRewrites]) {
       const latest = getLatestVersion(this.store, id);
       if (latest !== undefined && latest.n > pending.rev) this.onNewVersion(latest);

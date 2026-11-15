@@ -1139,3 +1139,29 @@ describe('sendAll re-reads the chat first (0.1.8)', () => {
     expect(draft?.staleReason).toBe('newer_version');
   });
 });
+
+describe('missed versions found by a re-read (0.1.10)', () => {
+  it('moves the editor to a version found by a re-read, with a notice', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    harness.host.transcript.get(SESSION)?.push(draftMessage('a2', `${BASE}\nNew line.`));
+    harness.host.emit({ type: 'history_reset', sessionId: SESSION });
+    await flushMicrotasks();
+    await flushMicrotasks();
+    const snapshot = harness.controller.getSnapshot() as SessionSnapshot;
+    expect(draftOf(snapshot)?.versions).toHaveLength(2);
+    expect(snapshot.notices.some((n) => n.message === 'Updated to version 2.')).toBe(true);
+  });
+
+  it('re-reads on its own every refreshIntervalMs while visible', async () => {
+    const host = new FakeHost({ sessionId: SESSION, messages: plainHistory(), storage: new FakeHostStorage() });
+    const clock = new FakeClock();
+    const controller = new DraftSessionController({ adapter: host, clock, refreshIntervalMs: 15_000 });
+    await controller.start();
+    host.transcript.get(SESSION)?.push(draftMessage('a2', `${BASE}\nNew line.`));
+    await clock.advance(15_000);
+    await flushMicrotasks();
+    expect(draftOf(controller.getSnapshot())?.versions).toHaveLength(2);
+    await controller.dispose();
+  });
+});
