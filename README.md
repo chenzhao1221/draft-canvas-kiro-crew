@@ -1,10 +1,12 @@
 # Draft Canvas
 
-Draft Canvas is an open-source plugin for a local agent chat. It adds a side panel next to the conversation where you edit text the assistant wrote.
+**Edit AI drafts in the Kiro Crew chat sidebar.** Draft Canvas lets you revise the agent’s text directly, send your changes back with your next message, and compare versions to review what changed.
 
-**This is the Kiroween 2026 entry version. It is a Kiro Crew app** (id `draft-canvas`, Kiro Crew 0.12.2 or newer). Versions for other agent hosts are not part of this repository; the host-agnostic core and [`docs/ADAPTER_INTERFACE.md`](docs/ADAPTER_INTERFACE.md) are what such a version would build on.
+[Build and install into Kiro Crew](#install-into-kiro-crew) · [What it does](#what-it-does) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
 
-> **Status: early but usable on Kiro Crew 0.12.2 (Windows, tested by the author).** Install the packaged app folder, approve its permissions, and it works in daily use. Some Crew details are still unverified; see [Limits and unverified items](#limits-and-unverified-items) and [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) (in Chinese).
+Requires **Kiro Crew 0.12.2 or newer** and **Node.js 20** to build from source. The author tested this early version on Windows with Kiro Crew 0.12.2. See [known limits](#limits-and-unverified-items) and the [troubleshooting guide](docs/TROUBLESHOOTING.md) (in Chinese).
+
+This open-source Kiro Crew app (id `draft-canvas`) is the Kiroween 2026 entry. The shared core and [adapter interface](docs/ADAPTER_INTERFACE.md) describe how other hosts can integrate it.
 
 ## What it does
 
