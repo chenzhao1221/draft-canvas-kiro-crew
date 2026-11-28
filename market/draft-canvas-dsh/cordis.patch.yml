@@ -1,0 +1,3 @@
+- insert:
+    - id: draft-canvas
+      name: '@draft-canvas/host-dsh'
