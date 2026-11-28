@@ -21,6 +21,7 @@
  *   dist/draft-canvas-dsh-<version>-desktop-0.2.2-rc.3.tgz    `npm pack` of that folder
  *   dist/dsh-bundle-desktop-0.2.2-rc.3.metafile.json
  * and leaves `packages/hosts/dsh/lib/`, `dist/dsh-plugin/` and the Web tarball alone.
+ * `--npm-desktop` builds the same desktop adapter with the public npm package name.
  */
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
@@ -33,21 +34,23 @@ import { copyBundleLicenses } from './bundle-licenses.mjs';
 const DESKTOP_DSH_VERSION = '0.2.2-rc.3';
 
 const args = process.argv.slice(2);
-const unknownArgs = args.filter((arg) => arg !== '--desktop');
+const unknownArgs = args.filter((arg) => arg !== '--desktop' && arg !== '--npm-desktop');
 if (unknownArgs.length > 0) {
-  console.error(`package-dsh: unknown argument ${unknownArgs.join(' ')}; the only option is --desktop`);
+  console.error(`package-dsh: unknown argument ${unknownArgs.join(' ')}; use --desktop or --npm-desktop`);
   process.exit(1);
 }
-const DESKTOP = args.includes('--desktop');
+const NPM_DESKTOP = args.includes('--npm-desktop');
+const DESKTOP = NPM_DESKTOP || args.includes('--desktop');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HOST_PACKAGE = join(ROOT, 'packages', 'hosts', 'dsh');
 const DIST_DIR = join(ROOT, 'dist');
-const PLUGIN_DIR = join(DIST_DIR, DESKTOP ? `dsh-plugin-desktop-${DESKTOP_DSH_VERSION}` : 'dsh-plugin');
+const desktopSuffix = `${NPM_DESKTOP ? 'npm-' : ''}desktop-${DESKTOP_DSH_VERSION}`;
+const PLUGIN_DIR = join(DIST_DIR, DESKTOP ? `dsh-plugin-${desktopSuffix}` : 'dsh-plugin');
 // The Desktop route builds straight into its own plugin folder, so it never writes `packages/hosts/dsh/lib/`.
 const LIB_DIR = DESKTOP ? join(PLUGIN_DIR, 'lib') : join(HOST_PACKAGE, 'lib');
-const METAFILE = join(DIST_DIR, DESKTOP ? `dsh-bundle-desktop-${DESKTOP_DSH_VERSION}.metafile.json` : 'dsh-bundle.metafile.json');
-const tarballName = (version) => (DESKTOP ? `draft-canvas-dsh-${version}-desktop-${DESKTOP_DSH_VERSION}.tgz` : `draft-canvas-dsh-${version}.tgz`);
+const METAFILE = join(DIST_DIR, DESKTOP ? `dsh-bundle-${desktopSuffix}.metafile.json` : 'dsh-bundle.metafile.json');
+const tarballName = (version) => (DESKTOP ? `draft-canvas-dsh-${version}-${desktopSuffix}.tgz` : `draft-canvas-dsh-${version}.tgz`);
 
 /** DSH's platform module table for the Client face; the only `require` specifiers allowed in the output. */
 const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'];
@@ -56,8 +59,8 @@ const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/
 const FORBIDDEN_INPUT_PACKAGES = ['react', 'react-dom', 'scheduler', '@deepseek-ai'];
 
 /** Same wrapper as the first-party DSH client bundles (dsh-client-ui-sidebar-browser/lib/client.js:2). */
-const WRAPPER_HEAD =
-  'window.__ModuleLoader__.load({id:`@draft-canvas/host-dsh`,factory:require=>{var module={exports:{}};var exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});';
+const wrapperHead = (name) =>
+  'window.__ModuleLoader__.load({id:`' + name + '`,factory:require=>{var module={exports:{}};var exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});';
 const WRAPPER_TAIL = 'return module.exports}});';
 
 /** Manifest fields the packaged package.json keeps (REQ-12.4); everything else but the fields below is dropped. */
@@ -192,6 +195,8 @@ function packTarball(folder, destination, version) {
 async function main() {
   const manifestPath = join(HOST_PACKAGE, 'package.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const bundleName = NPM_DESKTOP ? 'draft-canvas-dsh' : manifest.name;
+  const clientWrapper = wrapperHead(bundleName);
 
   // The DSH version this artifact is pinned to: the source manifest for Web, the bundled runtime for Desktop.
   const enginesDsh = DESKTOP ? DESKTOP_DSH_VERSION : manifest.engines?.dsh;
@@ -214,6 +219,7 @@ async function main() {
     target: 'es2022',
     legalComments: 'none',
     sourcemap: false,
+    define: { __DSH_BUNDLE_NAME__: JSON.stringify(bundleName) },
     logLevel: 'warning',
   });
 
@@ -236,7 +242,7 @@ async function main() {
       '@draft-canvas/ui': join(ROOT, 'packages', 'ui', 'src', 'index.ts'),
     },
     define: { 'process.env.NODE_ENV': '"production"', __DSH_HOST_VERSION__: JSON.stringify(enginesDsh) },
-    banner: { js: WRAPPER_HEAD },
+    banner: { js: clientWrapper },
     footer: { js: WRAPPER_TAIL },
     logLevel: 'warning',
     metafile: true,
@@ -257,10 +263,10 @@ async function main() {
   if (!clientCode.startsWith('window.__ModuleLoader__.load(')) {
     problems.push('lib/client.js does not start with window.__ModuleLoader__.load(');
   }
-  if (!clientCode.startsWith(WRAPPER_HEAD)) problems.push('lib/client.js does not start with the DSH lazy-CJS wrapper text');
+  if (!clientCode.startsWith(clientWrapper)) problems.push('lib/client.js does not start with the DSH lazy-CJS wrapper text');
   if (!clientCode.trimEnd().endsWith(WRAPPER_TAIL)) problems.push(`lib/client.js does not end with ${WRAPPER_TAIL}`);
 
-  const required = requireSpecifiers(clientCode.slice(WRAPPER_HEAD.length));
+  const required = requireSpecifiers(clientCode.slice(clientWrapper.length));
   const outside = [...new Set(required.filter((spec) => spec === undefined || !PLATFORM_MODULES.includes(spec)))];
   if (outside.length > 0) {
     problems.push(`lib/client.js requires something outside the platform table: ${outside.map((s) => s ?? '(non-literal)').join(', ')}`);
@@ -296,6 +302,13 @@ async function main() {
     if (manifest[field] !== undefined) packaged[field] = manifest[field];
   }
   packaged.engines = { ...manifest.engines, dsh: enginesDsh };
+  if (NPM_DESKTOP) {
+    packaged.name = bundleName;
+    packaged.description = 'Edit, annotate, and compare AI drafts in the DeepSeek Harness Desktop conversation sidebar.';
+    packaged.repository = { type: 'git', url: 'git+https://github.com/chenzhao1221/draft-canvas-kiro-crew.git', directory: 'packages/hosts/dsh' };
+    packaged.keywords = ['dsh-plugin', 'deepseek-harness', 'draft-editor'];
+    cpSync(join(HOST_PACKAGE, 'README.npm-desktop.md'), join(PLUGIN_DIR, 'README.md'));
+  }
   if (Array.isArray(packaged.files)) {
     packaged.files = [...packaged.files, 'NOTICE', 'THIRD_PARTY_LICENSES.txt'];
   }
@@ -304,7 +317,8 @@ async function main() {
     cpSync(join(LIB_DIR, 'index.js'), join(PLUGIN_DIR, 'lib', 'index.js'));
     cpSync(clientFile, join(PLUGIN_DIR, 'lib', 'client.js'));
   }
-  cpSync(join(HOST_PACKAGE, 'cordis.patch.yml'), join(PLUGIN_DIR, 'cordis.patch.yml'));
+  const patch = readFileSync(join(HOST_PACKAGE, 'cordis.patch.yml'), 'utf8');
+  writeFileSync(join(PLUGIN_DIR, 'cordis.patch.yml'), patch.replaceAll(manifest.name, bundleName));
   cpSync(join(HOST_PACKAGE, 'skill'), join(PLUGIN_DIR, 'skill'), { recursive: true });
   copyBundleLicenses(ROOT, PLUGIN_DIR, Object.keys(result.metafile.inputs));
 
