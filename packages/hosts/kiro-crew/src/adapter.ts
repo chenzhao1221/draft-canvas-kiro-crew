@@ -17,6 +17,12 @@ import { toHostAdapterError, unwrapApiResult } from './errors';
 import { parseFrame, isRecord, pickString, type DoneFrame, type MessageFrame } from './frames';
 import { mapHistory, mapSlotInfos, mapSlots, pickAutoSlot } from './history';
 import { LocalStorageWorkingCopies, type KeyValueStorage } from './storage';
+import { diag } from './diag';
+
+/** Top-level keys of a frame payload, for the log (never values). */
+function payloadKeys(payload: unknown): string {
+  return isRecord(payload) ? Object.keys(payload).slice(0, 8).join(',') || '-' : typeof payload;
+}
 
 export const ADAPTER_VERSION = '0.1.0';
 
@@ -181,8 +187,17 @@ export class KiroCrewAdapter implements HostAdapter {
 
   private async fetchHistory(sessionId: string): Promise<{ messages: Message[]; completeness: HistoryCompleteness }> {
     this.assertConnected();
-    const payload = await this.request(() => this.bindings.api.get(slotRoute(sessionId)));
-    return mapHistory(sessionId, payload, { fallbackTime: (id) => this.seenAt(id) });
+    let payload: unknown;
+    try {
+      payload = await this.request(() => this.bindings.api.get(slotRoute(sessionId)));
+    } catch (err) {
+      const code = err instanceof HostAdapterError ? err.code : 'error';
+      diag(`history ${sessionId}: FAILED (${code}: ${err instanceof Error ? err.message : String(err)})`);
+      throw err;
+    }
+    const mapped = mapHistory(sessionId, payload, { fallbackTime: (id) => this.seenAt(id) });
+    diag(`history ${sessionId}: ${mapped.messages.length} messages`);
+    return mapped;
   }
 
   subscribe(listener: (event: HostEvent) => void): () => void {
@@ -248,15 +263,26 @@ export class KiroCrewAdapter implements HostAdapter {
    * and `chat_message` here. Unknown or malformed frames are ignored.
    */
   handleFrame(name: string, payload: unknown): void {
-    if (!this.connected || this.disposed) return;
+    if (!this.connected || this.disposed) {
+      diag(`frame ${name}: dropped (adapter not connected)`);
+      return;
+    }
     const frame = parseFrame(name, payload);
-    if (frame === undefined) return;
+    if (frame === undefined) {
+      diag(`frame ${name}: dropped (no usable shape; keys=${payloadKeys(payload)})`);
+      return;
+    }
     // With `permissions.events: ["slots:user"]` Crew sends frames for every chat the user opened, not only
     // this one. Keep a frame only when it names the chat the panel follows; a frame without a slot could
     // belong to any chat, so it is dropped too.
     const current = this.slot ?? this.attached;
-    if (frame.slot === undefined || current === null || frame.slot !== current) return;
+    if (frame.slot === undefined || current === null || frame.slot !== current) {
+      // Chunks are frequent; log only the frames that end or carry a message.
+      if (frame.kind !== 'chunk') diag(`frame ${name}: other chat (slot=${frame.slot ?? '-'}, following=${current ?? '-'})`);
+      return;
+    }
     const slot = frame.slot;
+    if (frame.kind !== 'chunk') diag(`frame ${name}: kept (slot=${slot}, id=${frame.messageId ?? '-'})`);
     switch (frame.kind) {
       case 'chunk': {
         const messageId = frame.messageId ?? `stream:${slot}`;
@@ -349,6 +375,7 @@ export class KiroCrewAdapter implements HostAdapter {
 
   private requestReread(slot: string): void {
     if (this.disposed || (this.slot ?? this.attached) !== slot) return;
+    diag(`reread requested (${slot})`);
     this.emit({ type: 'history_reset', sessionId: slot });
   }
 
@@ -362,6 +389,7 @@ export class KiroCrewAdapter implements HostAdapter {
     this.chain = this.chain.then(task).catch((err: unknown) => {
       // Never log message text; the code and the host's own error message are enough.
       const code = err instanceof HostAdapterError ? err.code : 'error';
+      diag(`frame task FAILED (${code}: ${err instanceof Error ? err.message : String(err)})`);
       console.warn(`draft-canvas: could not complete a Kiro Crew frame (${code})`);
     });
   }

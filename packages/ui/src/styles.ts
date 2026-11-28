@@ -183,6 +183,34 @@ export const styles = {
     background: color.editorBg,
     boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)',
   } satisfies CSSProperties,
+  /**
+   * Holds the editable editor and the floating comment form. It takes the flex slot the editor box has on
+   * its own (same grow, same minimum height) and is the positioning context of the form, so the form
+   * never takes part in the panel's flow or scroll extent. `isolation` keeps the form's z-index inside it.
+   */
+  editorStage: {
+    position: 'relative',
+    isolation: 'isolate',
+    flex: 1,
+    minHeight: 200,
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+  } satisfies CSSProperties,
+  /**
+   * The comment form as an overlay inside the stage, pinned to the top or bottom edge. The panel's send
+   * bar is outside the stage, so the form cannot cover it. The right inset clears the editor's scrollbar.
+   */
+  commentOverlay: {
+    position: 'absolute',
+    left: 8,
+    right: 20,
+    zIndex: 300,
+    maxHeight: 'calc(100% - 16px)',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
+    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
+  } satisfies CSSProperties,
   box: {
     border: `1px solid ${color.border}`,
     borderRadius: 8,

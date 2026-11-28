@@ -1165,3 +1165,19 @@ describe('missed versions found by a re-read (0.1.10)', () => {
     await controller.dispose();
   });
 });
+
+describe('read errors clear themselves (0.1.15)', () => {
+  it('drops a host_error notice once a later read works', async () => {
+    const harness = createHarness({}, plainHistory());
+    await harness.start();
+    const original = harness.host.getHistory.bind(harness.host);
+    harness.host.getHistory = async () => {
+      throw new HostAdapterError('host_error', 'Failed to fetch');
+    };
+    await harness.controller.refresh();
+    expect(harness.controller.getSnapshot().notices.some((n) => n.message === 'Failed to fetch')).toBe(true);
+    harness.host.getHistory = original;
+    await harness.controller.refresh();
+    expect(harness.controller.getSnapshot().notices.some((n) => n.message === 'Failed to fetch')).toBe(false);
+  });
+});

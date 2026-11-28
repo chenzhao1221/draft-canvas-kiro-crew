@@ -99,6 +99,9 @@ const OVERLAP_MESSAGE =
 
 const COMMENT_MOVED_MESSAGE = 'A comment points at text that has changed. Remove it and add it again.';
 
+/** Notice codes from a failed read that a later successful read makes obsolete. */
+const TRANSIENT_READ_ERRORS: ReadonlySet<string> = new Set(['host_error', 'not_connected', 'rate_limited']);
+
 function isHostAdapterError(err: unknown): err is HostAdapterError {
   if (err instanceof HostAdapterError) return true;
   return (
@@ -849,6 +852,10 @@ export class DraftSessionController {
       const stored = sameSession ? null : await this.loadStoredWorkingCopies(ref.sessionId, history.messages);
       if (epoch !== this.epoch) return;
       this.applyHistory(history.messages, history.completeness, stored);
+      // A read worked again: drop errors from earlier failed reads ("Failed to fetch" after sleep etc.).
+      const before = this.notices.length;
+      this.notices = this.notices.filter((n) => !TRANSIENT_READ_ERRORS.has(n.code));
+      if (this.notices.length !== before) this.publish();
       this.phase = 'ready';
     } catch (err) {
       if (epoch !== this.epoch) return;

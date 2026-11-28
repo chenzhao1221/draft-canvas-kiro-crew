@@ -16,6 +16,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { spawnSync } from 'node:child_process';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyBundleLicenses } from './bundle-licenses.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_DIR = join(ROOT, 'dist', 'crew-app');
@@ -72,8 +73,7 @@ function packageOfInput(input) {
 function zip(folder, target) {
   rmSync(target, { force: true });
   if (process.platform === 'win32') {
-    const script = `Compress-Archive -Path '${join(folder, '*')}' -DestinationPath '${target}' -CompressionLevel Optimal -Force`;
-    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    const result = spawnSync('tar.exe', ['-a', '-cf', target, '-C', folder, '.'], {
       stdio: 'inherit',
     });
     if (result.status !== 0) return false;
@@ -137,6 +137,7 @@ async function main() {
   if (!existsSync(join(APP_DIR, 'skill', 'draft-fence.md'))) problems.push('skill/draft-fence.md was not emitted');
 
   const inputs = Object.keys(result.metafile.inputs);
+  copyBundleLicenses(ROOT, APP_DIR, inputs);
   const bundledPackages = new Set();
   for (const input of inputs) {
     const pkg = packageOfInput(input);
@@ -167,7 +168,7 @@ async function main() {
   console.log(
     zipped
       ? `zip: ${relative(ROOT, ZIP_PATH)} (${bytesLabel(zipBytes)})`
-      : 'zip: not created (Compress-Archive/zip failed)',
+      : 'zip: not created (tar/zip failed)',
   );
   console.log(`bundled packages: ${[...bundledPackages].sort().join(', ') || '(none)'}`);
   console.log(`external imports kept: ${EXTERNALS.join(', ')}`);

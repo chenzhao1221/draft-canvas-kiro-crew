@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
 import type { DraftComment, DraftSessionController, DraftState, HostAdapter, SelectionRange, SessionSnapshot } from '@draft-canvas/core';
 import { NoticeList, StatusBanners, parseDismissedBanners, type DismissibleBanner } from './Banners';
-import { DraftEditor } from './DraftEditor';
+import { DraftEditor, type FreeEdge } from './DraftEditor';
 import { I18nContext, createI18n, parseLocale, resolveLocale, useI18n, type Locale, type MessageKey } from './i18n';
 import { MergeCompare } from './MergeCompare';
 import { ReviewView } from './ReviewView';
@@ -58,6 +58,8 @@ export interface DraftCanvasPanelProps {
   storedDismissedBanners?: string | null;
   /** Called with the JSON array of closed banners, so the host can persist it. */
   onDismissedBannersChange?: (json: string) => void;
+  /** Returns the host's diagnostic log; when given, the header shows a "Diagnostics" button. */
+  diagnostics?: () => string;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -234,6 +236,19 @@ function DraftBody({
     },
     [onAddComment],
   );
+  // `selection` follows the editor on every change, including each step of a mouse drag. The comment form
+  // opens from `settledSelection` instead, which the editor reports only once the selection gesture is
+  // over, together with the editor edge the form floats at (clear of the selected text).
+  const [settledSelection, setSettledSelection] = useState<SelectionRange | null>(null);
+  const [formEdge, setFormEdge] = useState<FreeEdge>('bottom');
+  const commitSelection = useCallback((range: SelectionRange | null, freeEdge: FreeEdge) => {
+    setSettledSelection((current) => (sameRange(current, range) ? current : range));
+    setFormEdge(freeEdge);
+  }, []);
+  const dismissForm = useCallback(() => setSettledSelection(null), []);
+  useEffect(() => {
+    if (selection === null) setSettledSelection(null);
+  }, [selection]);
   const total = draft.versions.length;
   const latest = draft.versions[total - 1];
   const shownN = view.version ?? total;
@@ -422,23 +437,38 @@ function DraftBody({
     );
   } else if (latest !== undefined) {
     canRewrite = draft.editable;
+    // A form for an earlier range stays while a new drag is going on; it never shows without a live selection.
+    const formRange = canRewrite && selection !== null ? settledSelection : null;
+    // The stage takes the editor's flex slot and anchors the floating form, which is out of flow.
     main = (
-      <DraftEditor
-        docKey={`${draft.draftId}:v${latest.n}`}
-        text={working?.text ?? latest.body}
-        readOnly={!draft.editable}
-        lang={latest.lang}
-        label={t('view.latestVersion', { title: draftLabel(draft) })}
-        onChange={onEdit}
-        onSelectionChange={onSelectionChange}
-        clearSelectionSignal={clearSelectionSignal}
-      />
+      <div style={styles.editorStage}>
+        <DraftEditor
+          docKey={`${draft.draftId}:v${latest.n}`}
+          text={working?.text ?? latest.body}
+          readOnly={!draft.editable}
+          lang={latest.lang}
+          label={t('view.latestVersion', { title: draftLabel(draft) })}
+          onChange={onEdit}
+          onSelectionChange={onSelectionChange}
+          onSelectionCommit={commitSelection}
+          clearSelectionSignal={clearSelectionSignal}
+        />
+        {formRange !== null ? (
+          <CommentPopover
+            draft={draft}
+            range={formRange}
+            mode={snapshot.rewrite}
+            onAdd={addComment}
+            edge={formEdge}
+            onDismiss={dismissForm}
+          />
+        ) : null}
+      </div>
     );
   } else {
     main = <div style={{ ...styles.box, ...styles.muted }}>{t('draft.waitingFinish')}</div>;
   }
 
-  const showSelection = canRewrite && selection !== null && draft.review === undefined;
 
   return (
     <>
@@ -454,9 +484,6 @@ function DraftBody({
       ) : null}
       {staleBanner}
       {main}
-      {showSelection && selection !== null ? (
-        <CommentPopover draft={draft} range={selection} mode={snapshot.rewrite} onAdd={addComment} />
-      ) : null}
       {latest !== undefined && draft.review === undefined ? (
         <StagingBar
           controller={controller}
@@ -500,6 +527,7 @@ export function DraftCanvasPanel({
   refreshIntervalMs,
   storedDismissedBanners,
   onDismissedBannersChange,
+  diagnostics,
 }: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active, refreshIntervalMs);
   const [dismissedBanners, setDismissedBanners] = useState(() => parseDismissedBanners(storedDismissedBanners));
@@ -549,11 +577,46 @@ export function DraftCanvasPanel({
     },
     [onTextStyleChange],
   );
+  const [diagText, setDiagText] = useState<string | null>(null);
   const headerRow = (
-    <div style={{ ...styles.row, justifyContent: 'flex-end' }}>
-      <TextStyleControls value={textStyle} onChange={changeTextStyle} />
-      {languageToggle}
-    </div>
+    <>
+      <div style={{ ...styles.row, justifyContent: 'flex-end' }}>
+        <TextStyleControls value={textStyle} onChange={changeTextStyle} />
+        {languageToggle}
+        {diagnostics !== undefined ? (
+          <button
+            type="button"
+            style={styles.buttonSmall}
+            data-testid="diagnostics-button"
+            onClick={() => setDiagText((open) => (open === null ? diagnostics() : null))}
+          >
+            {i18n.t('diag.button')}
+          </button>
+        ) : null}
+      </div>
+      {diagText !== null && diagnostics !== undefined ? (
+        <div style={styles.box} data-testid="diagnostics">
+          <div style={styles.row}>
+            <span style={styles.sectionTitle}>{i18n.t('diag.title')}</span>
+            <span style={styles.spacer} />
+            <button type="button" style={styles.buttonSmall} onClick={() => setDiagText(diagnostics())}>
+              {i18n.t('diag.refresh')}
+            </button>
+            <button
+              type="button"
+              style={styles.buttonSmall}
+              onClick={() => void navigator.clipboard?.writeText(diagText).catch(() => undefined)}
+            >
+              {i18n.t('diag.copy')}
+            </button>
+            <button type="button" style={styles.buttonGhost} aria-label={i18n.t('action.dismiss')} onClick={() => setDiagText(null)}>
+              ×
+            </button>
+          </div>
+          <textarea readOnly style={{ ...styles.textarea, minHeight: 200, fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 12 }} value={diagText} />
+        </div>
+      ) : null}
+    </>
   );
 
   const rootStyle = useMemo<CSSProperties>(

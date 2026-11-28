@@ -1,12 +1,10 @@
 # Draft Canvas
 
-**Edit AI drafts in the Kiro Crew chat sidebar.** Draft Canvas lets you revise the agent’s text directly, send your changes back with your next message, and compare versions to review what changed.
+**Edit AI drafts in the chat sidebar.** Draft Canvas lets you revise the agent’s text directly, send your changes back, and compare versions to see what changed.
 
-[Build and install into Kiro Crew](#install-into-kiro-crew) · [What it does](#what-it-does) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
+The Kiroween 2026 entry runs as a Kiro Crew app and as a DeepSeek Harness Desktop plugin on Windows. Both use the same editor and [adapter interface](docs/ADAPTER_INTERFACE.md). The DSH build is a preview pinned to the desktop runtime shown in the install guide.
 
-Requires **Kiro Crew 0.12.2 or newer** and **Node.js 20** to build from source. The author tested this early version on Windows with Kiro Crew 0.12.2. See [known limits](#limits-and-unverified-items) and the [troubleshooting guide](docs/TROUBLESHOOTING.md) (in Chinese).
-
-This open-source Kiro Crew app (id `draft-canvas`) is the Kiroween 2026 entry. The shared core and [adapter interface](docs/ADAPTER_INTERFACE.md) describe how other hosts can integrate it.
+[Download the builds](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026) · [Install and test](docs/KIROWEEN-TEST.md) · [Build for Crew](#install-into-kiro-crew) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
 
 ## What it does
 
@@ -70,6 +68,32 @@ Pressing **Update** in the Apps Library copies the new files but does not remoun
 
 If the update changed the app's permissions, Crew asks you to approve them on the app's page. Until you approve, the panel cannot read any chat; from 0.1.4 it says so instead of showing "No drafts yet".
 
+## DeepSeek Harness (preview)
+
+For the Windows desktop build, follow the [desktop installation and test instructions](docs/KIROWEEN-TEST.md#deepseek-harness-desktop-preview). The overlay instructions below are for DSH Web.
+
+The DeepSeek Harness Web host (`packages/hosts/dsh`, npm name `@draft-canvas/host-dsh`) is a preview. It is pinned to DSH `0.2.2-rc.5`. The reload test ran on a DSH 0.2.2-rc.5 device and passed. Its status, API facts, device results and remaining open items are in [`docs/hosts/dsh.md`](docs/hosts/dsh.md).
+
+**Fidelity: persisted (DSH 0.2.2-rc.5).** A changelog sent from the panel, either sent directly or staged into the message box and then sent, is saved in your message in the chat history. After a reload the chat shows it again, and the panel keeps its "Sent" status. Clearing the browser's local storage removes that panel status, but the fence stays in the chat. The model's reply to an edit was not tested, because no model key was available.
+
+### Install by overlay
+
+DSH's `dsh plugin add` needs pnpm, so install through a `--patch` overlay that names the compiled entry file:
+
+1. Build the folder and check it: `node scripts/package-dsh.mjs`, then `node scripts/check-dsh-bundle.mjs`. This writes `dist/dsh-plugin/`.
+2. Create an overlay file whose row names the absolute path of the compiled entry file `dist\dsh-plugin\lib\index.js`, for example `- insert: [{ id: draft-canvas, name: 'C:\path\to\app\dist\dsh-plugin\lib\index.js' }]`. A row that names the folder fails with `ERR_UNSUPPORTED_DIR_IMPORT`.
+3. Start the Web profile with the overlay and a free port: `dsh --profile web --patch <overlay file> --no-open --port <free port>`. Open the printed `dsh web:` address yourself.
+
+Naming the entry file attaches the plugin's client half. This was checked on a running DSH 0.2.2-rc.5 (OQ-14 in `docs/hosts/dsh.md`).
+
+### Open the tab
+
+On DSH, the Draft Canvas tab opens from the Session header button or from the right Sidebar guide, for the Session on screen. The device read check found both entries on DSH 0.2.2-rc.5 and recorded that each one opens the panel.
+
+### Install the skill
+
+`node scripts/install-dsh-skill.mjs` shows where the skill would go, and `node scripts/install-dsh-skill.mjs --write` copies it to `<DSH_HOME or ~/.dsh>/skills/draft-fence/SKILL.md`. Without the skill the panel still works, but the agent may not use the draft format unless you ask.
+
 ## Limits and unverified items
 
 Limits by design:
@@ -85,7 +109,7 @@ Unverified, and treated carefully in the code:
 
 | Item | What is assumed | Effect |
 |---|---|---|
-| Whether changes added to the message box are stored in the chat history | The text is **meant** to become part of your own message when you send it, but the reload test (T-49) has not run. The adapter reports it as `context-only` for now. | The panel shows a notice saying that it is not confirmed whether the changes stay in the saved history after a reload. This README makes no claim either way until T-49 reports the Crew version, date and result. |
+| Kiro Crew only: whether changes added to the message box are stored in the chat history | On Kiro Crew, the text is **meant** to become part of your own message when you send it, but the reload test (T-49) has not run. The Crew adapter reports it as `context-only` for now. This row does not apply to DSH, where the sent changelog is persisted (see the DeepSeek Harness section). | The Crew panel shows a notice saying that it is not confirmed whether the changes stay in the saved history after a reload. This README makes no claim either way for Kiro Crew until T-49 reports the Crew version, date and result. |
 | Slot key of the tab | Crew documents no API for it. | You may need to pick the chat (see above). |
 | Whether the history route returns the whole chat | Assumed to be a window. | "Older versions may be missing" is always shown. |
 | Body of `POST /api/chat` | `{ "slot": <chat>, "text": <message> }`, copied in spirit from the Python client's `send_message(slot, text)`. | Rewrite requests try this first. If it fails, the panel falls back once to the in-app chat launcher with auto-send. If the first request had actually been accepted, a second message can result. |
@@ -114,7 +138,7 @@ Apache-2.0. See [`LICENSE`](LICENSE). Third-party components and format referenc
 
 It is built spec-first with Kiro, and this record is meant to be accurate about who produced what.
 
-- **Kiro** wrote the core implementation (`packages/core`, `packages/ui`, the Kiro Crew adapter and panel in `packages/hosts/kiro-crew`, and the skill), the specs and steering files under `.kiro/`, the agent hook, the fence spec, `NOTICE` and the documents. These commits carry the `[kiro]` prefix.
+- **Kiro** wrote the core implementation (`packages/core`, `packages/ui`, the Kiro Crew adapter and panel in `packages/hosts/kiro-crew`, and the skill), the specs and steering files under `.kiro/`, the agent hook, and the DSH host. The original public Crew commits carry the `[kiro]` prefix.
 - **WorkBuddy (CodeBuddy)** wrote the tests and the packaging: the Vitest harness and scripts, the core, UI and adapter tests, the conformance fixtures, the Crew app bundler (`npm run package:crew`) and the licence check. These commits carry the `[workbuddy]` prefix; `git log --grep workbuddy` lists them.
-- **Still open, owned by WorkBuddy:** the reload test (T-49) and the end-to-end acceptance run (T-63). Until T-49 reports a result, persistence of added changes is unverified (see above).
+- **Codex** helped validate the desktop adapters, adjust the release packaging, and assemble the contest demo. Crew message persistence after a reload is still unverified.
 - The chat fixture used by the history tests (`packages/hosts/kiro-crew/test/fixtures/crew-slot-detail-sample.json`) is synthetic: invented text in the structure of a Crew slot-detail response.

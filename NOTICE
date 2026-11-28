@@ -71,6 +71,11 @@ or into the Crew App output.
   react, react-dom    MIT. https://react.dev
   lucide-react        ISC. https://lucide.dev
 
+The DeepSeek Harness (DSH) packages and React are host-provided by DSH Web
+(its platform module table) and are not redistributed: the DSH host's Client
+bundle (packages/hosts/dsh) leaves them as require() calls, and the repository
+holds only local type declarations for the DSH shapes it uses.
+
 ======================================================================
 3. Formats and UX references (no source code copied)
 ======================================================================
@@ -103,3 +108,7 @@ TypeScript (Apache-2.0), Vitest, Vite, jsdom (MIT) and their dependencies are
 used to type-check and test the repository and are not part of the Crew App
 output. lightningcss (MPL-2.0, pulled in by Vite) is the only non-permissive
 licence in the development tree; it is tooling and is not distributed.
+
+playwright-core (Apache-2.0, Microsoft) is a development-only dependency of the
+headless DSH device-run harness in scripts/dsh-e2e/. No browser is downloaded
+(the harness drives the installed system Chrome) and it is not distributed.

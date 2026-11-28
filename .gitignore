@@ -35,3 +35,7 @@ yarn-error.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# DSH host local outputs (screenshots, run logs, isolated DSH home) and generated client bundle
+_local/
+packages/hosts/dsh/lib/

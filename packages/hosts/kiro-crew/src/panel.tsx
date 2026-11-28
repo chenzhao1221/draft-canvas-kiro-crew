@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, type ReactElement } from 'react';
 import { useAppApi, useAppEvents, useAppInfo, useChatLauncher, useTheme } from '@kirocrew/app-sdk';
 import { DARK_THEME_VARIABLES, DraftCanvasPanel } from '@draft-canvas/ui';
 import { KiroCrewAdapter } from './adapter';
@@ -11,9 +11,10 @@ import {
   writeStoredTextStyle,
 } from './textStyle';
 import { chatEventsGranted } from './grants';
+import { diag, diagText } from './diag';
 
-/** Safety net: re-read the chat every 15 s while the tab is visible, in case a push was lost or early. */
-const REFRESH_INTERVAL_MS = 15_000;
+/** Safety net: re-read the chat every 5 s while the tab is visible, in case a push was lost or early. */
+const REFRESH_INTERVAL_MS = 5_000;
 
 export { OPEN_HINT };
 
@@ -59,8 +60,27 @@ export default function DraftCanvasTab(): ReactElement {
 
   // The three frames the adapter turns into HostEvents. The hooks unsubscribe on cleanup.
   useAppEvents('chat_chunk', (payload) => adapter.handleFrame('chat_chunk', payload));
-  useAppEvents('chat_done', (payload) => adapter.handleFrame('chat_done', payload));
-  useAppEvents('chat_message', (payload) => adapter.handleFrame('chat_message', payload));
+  useAppEvents('chat_done', (payload) => {
+    diag('received chat_done from Crew');
+    adapter.handleFrame('chat_done', payload);
+  });
+  useAppEvents('chat_message', (payload) => {
+    diag('received chat_message from Crew');
+    adapter.handleFrame('chat_message', payload);
+  });
+
+  const lastActive = useRef<boolean | undefined>(undefined);
+  if (lastActive.current !== info.active) {
+    lastActive.current = info.active;
+    diag(`tab active=${String(info.active)}`);
+  }
+  const diagnostics = useCallback(
+    () =>
+      diagText(
+        `Draft Canvas ${info.version ?? '?'} on Kiro Crew ${info.hostVersion ?? '?'}; events=${JSON.stringify(info.permissions?.events ?? null)}`,
+      ),
+    [info.version, info.hostVersion, info.permissions?.events],
+  );
 
   // The adapter owns no sockets or timers, so it is not disposed on unmount: React StrictMode would
   // otherwise leave a remounted panel with a dead adapter. The panel's controller is disposed by the UI.
@@ -77,6 +97,7 @@ export default function DraftCanvasTab(): ReactElement {
       refreshIntervalMs={REFRESH_INTERVAL_MS}
       storedDismissedBanners={storedDismissedBanners}
       onDismissedBannersChange={writeStoredDismissedBanners}
+      diagnostics={diagnostics}
       {...(theme.mode === 'dark' ? { cssVariables: DARK_VARIABLES } : {})}
     />
   );

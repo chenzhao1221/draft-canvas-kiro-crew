@@ -9,6 +9,10 @@ export interface CommentPopoverProps {
   range: SelectionRange;
   mode: RewriteMode;
   onAdd: (comment: DraftComment) => void;
+  /** Editor edge the form floats at. Defaults to the bottom. */
+  edge?: 'top' | 'bottom';
+  /** Closes the form. The selection and the editor stay as they are. */
+  onDismiss?: () => void;
 }
 
 function describeRange(range: SelectionRange, t: I18n['t']): string {
@@ -26,8 +30,12 @@ export function editorText(draft: DraftState): string | undefined {
  * A comment on the selected passage. Nothing is sent here: the comment joins the list that the one
  * "Send to the agent" button sends together with the user's edits. The selection may include the user's
  * own unsent edits, because the edits go out first in the same message.
+ *
+ * The form floats: it is absolutely positioned against the editor stage that the panel renders around the
+ * editor, pinned to its top or bottom edge. It takes no room in the panel's flow, so opening, closing or
+ * moving it never changes the editor's size or scroll position. Only the form's own box catches the pointer.
  */
-export function CommentPopover({ draft, range, mode, onAdd }: CommentPopoverProps): ReactElement | null {
+export function CommentPopover({ draft, range, mode, onAdd, edge = 'bottom', onDismiss }: CommentPopoverProps): ReactElement | null {
   const { t } = useI18n();
   const [instruction, setInstruction] = useState('');
   const [added, setAdded] = useState(false);
@@ -50,10 +58,27 @@ export function CommentPopover({ draft, range, mode, onAdd }: CommentPopoverProp
   };
 
   return (
-    <div style={styles.box} data-testid="comment-popover">
+    <div
+      style={{ ...styles.box, ...styles.commentOverlay, ...(edge === 'top' ? { top: 8 } : { bottom: 8 }) }}
+      data-testid="comment-popover"
+      data-edge={edge}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && onDismiss !== undefined) {
+          e.preventDefault();
+          e.stopPropagation();
+          onDismiss();
+        }
+      }}
+    >
       <div style={styles.row}>
         <span style={styles.title}>{t('comment.title')}</span>
         <span style={styles.muted}>{describeRange(range, t)}</span>
+        <span style={styles.spacer} />
+        {onDismiss !== undefined ? (
+          <button type="button" style={styles.buttonGhost} aria-label={t('comment.close')} title={t('comment.close')} onClick={onDismiss}>
+            ×
+          </button>
+        ) : null}
       </div>
       <textarea
         style={styles.textarea}

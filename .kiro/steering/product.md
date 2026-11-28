@@ -17,12 +17,14 @@ Draft Canvas is an open-source (Apache-2.0) plugin for a local agent chat. The a
 
 ## v1 scope
 
-- Kiro Crew only, as one Crew App: id `draft-canvas`, display name "Draft Canvas", `minKiroCrewVersion` 0.12.2.
+- Two hosts, each a separate app:
+  - Kiro Crew: id `draft-canvas`, display name "Draft Canvas", `minKiroCrewVersion` 0.12.2.
+  - DSH Web (DeepSeek Harness Web, `packages/hosts/dsh`, pinned to `engines.dsh` 0.2.2-rc.5): the second Kiroween app. It is in scope and runs as a DSH Web demo. The Client face opens the tab through DSH's API.
 - Changelog staging is an explicit "Add changes to my message" button that appends to the unsent composer (`autoSend: false`). No auto-staging.
-- Crew cannot open a panel tab programmatically. The user opens Draft Canvas from the chat side-panel + menu; the README and the skill say so.
+- Crew cannot open a panel tab programmatically. The user opens Draft Canvas from the chat side-panel + menu; the README and the skill say so. DSH can open its tab from code, but the README and the skill still describe the user's path.
 - No MCP App, no block editor, no cloud sync, no accounts.
-- Adapters for other hosts are written later by other agents from `docs/ADAPTER_INTERFACE.md`. v1 creates no other host packages.
+- Adapters for other hosts are written later by other agents from `docs/ADAPTER_INTERFACE.md`. v1 creates no host packages beyond `kiro-crew` and `dsh`.
 
 ## Kiroween-facing intent
 
-The project is built spec-first with Kiro (specs, steering, hooks) and is the Kiroween 2026 entry version, a Kiro Crew app, published as a public repository. Keep a truthful record of what Kiro produced and what WorkBuddy produced (tests, scripts, packaging; commits prefixed `[workbuddy]`). Do not claim anything about persistence that the reload test (T-49) has not shown.
+The project is built spec-first with Kiro (specs, steering, hooks) and is the Kiroween 2026 entry version: a Kiro Crew app and a DSH Web app, published as a public repository. Keep a truthful record of what Kiro produced and what WorkBuddy produced (tests, scripts, packaging; commits prefixed `[workbuddy]`). Do not claim anything about persistence that the reload test (T-49) has not shown. For the DSH host, the reload test is T-79 of the dsh-host spec.

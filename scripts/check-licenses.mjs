@@ -10,7 +10,8 @@
  *   2. bundled packages NOTICE does not mention;
  *   3. NOTICE's "bundled" entries that are missing from the bundle, and declared-but-unused packages;
  *   4. the four host-provided packages if any of them leaked into the bundle;
- *   5. licences that are not clearly compatible with Apache-2.0.
+ *   5. licences that are not clearly compatible with Apache-2.0;
+ *   6. T-55: any React or @deepseek-ai/* input in the DSH Client bundle metafile (dist/dsh-bundle.metafile.json).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const METAFILE = join(ROOT, 'dist', 'crew-bundle.metafile.json');
+// Written by `npm run package:dsh` (T-51): the esbuild metafile of the DSH Client face.
+const DSH_METAFILE = join(ROOT, 'dist', 'dsh-bundle.metafile.json');
 // The panel entry is versioned (ui/panel-<version>.js); read its name from the packaged app.json.
 const APP_JSON = join(ROOT, 'dist', 'crew-app', 'app.json');
 const APP_ENTRY_NAME = (() => {
@@ -33,6 +36,9 @@ const NODE_MODULES = join(ROOT, 'node_modules');
 
 /** Packages the host supplies through its import map; they must never be in the bundle. */
 const HOST_PROVIDED = ['@kirocrew/app-sdk', 'react', 'react-dom', 'lucide-react'];
+
+/** DSH supplies these at runtime (platform module table); none may be an input of the DSH Client bundle (REQ-12.3). */
+const DSH_PROVIDED = ['react', 'react-dom', 'scheduler', '@deepseek-ai'];
 
 /** Licences that are compatible with Apache-2.0 for a bundled dependency. */
 const COMPATIBLE = new Set([
@@ -210,6 +216,23 @@ function main() {
     }
   } else {
     warnings.push(`dist/crew-app/ui/${APP_ENTRY_NAME} is missing; the import check was skipped`);
+  }
+
+  // 4b. the DSH Client bundle must not contain React or any @deepseek-ai/* package
+  if (existsSync(DSH_METAFILE)) {
+    const dshInputs = Object.keys(JSON.parse(readFileSync(DSH_METAFILE, 'utf8')).inputs);
+    const dshBundled = new Set();
+    for (const input of dshInputs) {
+      const pkg = packageOfInput(input);
+      if (pkg === undefined) continue;
+      dshBundled.add(pkg);
+      if (DSH_PROVIDED.some((name) => pkg === name || pkg.startsWith(`${name}/`))) {
+        problems.push(`DSH-provided package was bundled into the DSH Client face: ${input}`);
+      }
+    }
+    console.log(`DSH Client bundle: ${dshBundled.size} third-party packages from ${dshInputs.length} inputs, no react or @deepseek-ai input expected.`);
+  } else {
+    warnings.push('dist/dsh-bundle.metafile.json is missing; the DSH bundle check was skipped (run `npm run package:dsh`)');
   }
 
   // 5. licence compatibility

@@ -1,0 +1,75 @@
+{
+  "_comment": "Synthetic DSH event windows. Entry shapes follow dsh-api-session-controller/lib/types/client/contract/events.d.ts (SessionEventLikeEntry) and the user/assistant message shapes of dsh-llm/src/message.ts. Times are epoch milliseconds.",
+  "conversation": {
+    "sessionId": "s1",
+    "entries": [
+      { "type": "event", "event": { "type": "session/started", "seq": 1, "time": 1700000000000, "data": {} } },
+      {
+        "type": "event",
+        "event": {
+          "type": "user/message", "seq": 2, "time": 1700000001000,
+          "data": { "id": "u1", "source": { "kind": "user", "rpcId": "r1" }, "content": [{ "type": "text", "text": "Write a poem." }] }
+        }
+      },
+      {
+        "type": "event",
+        "event": {
+          "type": "user/message", "seq": 3, "time": 1700000002000,
+          "data": {
+            "id": "ctx1", "source": { "kind": "runtime-context" },
+            "content": [{ "type": "text", "text": "Today is Tuesday." }]
+          }
+        }
+      },
+      { "type": "transient", "event": { "type": "assistant/live-chunk", "seq": 4, "time": 1700000003000, "data": { "attemptId": "a1", "turn": 1, "step": 1, "chunk": { "type": "text-delta", "index": 0, "text": "Ro" } } } },
+      {
+        "type": "event",
+        "event": {
+          "type": "assistant/message", "seq": 5, "time": 1700000004000,
+          "data": {
+            "message": {
+              "id": "m1",
+              "content": [
+                { "type": "reasoning", "text": "thinking about roses" },
+                { "type": "text", "text": "```draft id=\"poem\"\n" },
+                { "type": "text", "text": "Roses are red\n```" },
+                { "type": "tool-call", "toolCallId": "t1", "toolName": "search", "input": {} }
+              ]
+            }
+          }
+        }
+      },
+      { "type": "event", "event": { "type": "tool/result", "seq": 6, "time": 1700000005000, "data": { "toolCallId": "t1", "output": "x" } } },
+      {
+        "type": "event",
+        "event": {
+          "type": "user/message", "seq": 7, "time": 1700000006000,
+          "data": {
+            "id": "u2", "source": { "kind": "retry", "rpcId": "r2" },
+            "content": [{ "type": "text", "text": "First part" }, { "type": "image", "url": "x" }, { "type": "text", "text": "Second part" }]
+          }
+        }
+      },
+      { "type": "event", "event": { "type": "future/unknown-event", "seq": 8, "time": 1700000007000, "data": { "anything": [1, 2, 3] } } }
+    ]
+  },
+  "withoutIds": {
+    "sessionId": "s2",
+    "entries": [
+      { "type": "event", "event": { "type": "user/message", "seq": 10, "time": 1700000010000, "data": { "source": { "kind": "user" }, "content": [{ "type": "text", "text": "No id here" }] } } },
+      { "type": "event", "event": { "type": "assistant/message", "seq": 11, "time": 1700000011000, "data": { "message": { "content": [{ "type": "text", "text": "Nor here" }] } } } }
+    ]
+  },
+  "malformed": {
+    "sessionId": "s3",
+    "entries": [
+      { "type": "event", "event": { "type": "user/message", "seq": 20, "time": 1700000020000, "data": null } },
+      { "type": "event", "event": { "type": "assistant/message", "seq": 21, "time": 1700000021000, "data": { "message": null } } },
+      { "type": "event", "event": { "type": "assistant/message", "seq": 22, "time": 1700000022000, "data": { "message": { "id": "bad1", "content": "not an array of blocks?" } } } },
+      { "type": "event", "event": { "type": "user/message", "seq": 23, "time": 1700000023000, "data": { "id": "bad2", "content": [{ "type": "text" }, { "type": "text", "text": 5 }, null, "str", { "type": "text", "text": "kept" }] } } },
+      { "type": "event", "event": null },
+      null,
+      { "type": "event", "event": { "type": "user/message", "seq": 24, "time": "yesterday", "data": { "id": "ok1", "source": { "kind": "user" }, "content": [{ "type": "text", "text": "fine" }] } } }
+    ]
+  }
+}
