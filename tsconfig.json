@@ -1,9 +1,0 @@
-{
-  "files": [],
-  "references": [
-    { "path": "packages/core" },
-    { "path": "packages/ui" },
-    { "path": "packages/hosts/kiro-crew" },
-    { "path": "packages/hosts/dsh" }
-  ]
-}
