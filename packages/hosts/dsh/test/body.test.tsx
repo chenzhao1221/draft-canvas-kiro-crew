@@ -115,6 +115,13 @@ afterEach(() => {
 });
 
 describe('DraftCanvasTabBody props', () => {
+  it('links to the project from the panel corner', () => {
+    render(<DraftCanvasTabBody {...makeHarness().props()} />);
+    const link = screen.getByRole('link', { name: /star draft canvas/i });
+    expect(link.getAttribute('href')).toBe('https://github.com/chenzhao1221/draft-canvas-kiro-crew');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
   it('passes the panel its adapter, visibility, language, theme variables, open hint and diagnostics', () => {
     const h = makeHarness();
     render(<DraftCanvasTabBody {...h.props()} />);

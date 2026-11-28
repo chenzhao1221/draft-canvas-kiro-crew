@@ -105,7 +105,7 @@ export function DraftCanvasTabBody(props: DraftCanvasTabBodyProps): ReactElement
   const cssVariables = useMemo(() => dshCssVariables(scheme), [scheme]);
 
   // Stored choices are read once, when the body mounts.
-  const storedLocale = useMemo(() => readStoredLocale(), []);
+  const [storedLocale, setStoredLocale] = useState(readStoredLocale);
   const storedTextStyle = useMemo(() => readStoredTextStyle(), []);
   const storedDismissedBanners = useMemo(() => readStoredDismissedBanners(), []);
 
@@ -120,26 +120,46 @@ export function DraftCanvasTabBody(props: DraftCanvasTabBodyProps): ReactElement
     () => diagText(`Draft Canvas on DeepSeek Harness ${hostVersion}`),
     [hostVersion],
   );
+  const starLabel = (storedLocale ?? locale) === 'zh-CN' ? '在 GitHub 点个 Star' : 'Star Draft Canvas on GitHub';
 
   return (
-    <div style={{ height: '100%', width: '100%', minHeight: 0, overflow: 'hidden' }}>
+    <div style={{ ...cssVariables, height: '100%', width: '100%', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <InputBridge useInput={useInput} target={inputState} />
       {attached !== null && attached.sessionId === sessionId ? (
-        <DraftCanvasPanel
-          key={sessionId}
-          adapter={attached.adapter}
-          active={visible}
-          locale={locale}
-          cssVariables={cssVariables}
-          openHint={OPEN_HINTS}
-          storedLocale={storedLocale}
-          onLocaleChange={writeStoredLocale}
-          storedTextStyle={storedTextStyle}
-          onTextStyleChange={writeStoredTextStyle}
-          storedDismissedBanners={storedDismissedBanners}
-          onDismissedBannersChange={writeStoredDismissedBanners}
-          diagnostics={diagnostics}
-        />
+        <>
+          <div style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden' }}>
+            <DraftCanvasPanel
+              key={sessionId}
+              adapter={attached.adapter}
+              active={visible}
+              locale={locale}
+              cssVariables={cssVariables}
+              openHint={OPEN_HINTS}
+              storedLocale={storedLocale}
+              onLocaleChange={(next) => {
+                setStoredLocale(next);
+                writeStoredLocale(next);
+              }}
+              storedTextStyle={storedTextStyle}
+              onTextStyleChange={writeStoredTextStyle}
+              storedDismissedBanners={storedDismissedBanners}
+              onDismissedBannersChange={writeStoredDismissedBanners}
+              diagnostics={diagnostics}
+            />
+          </div>
+          <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'flex-end', background: 'var(--dc-bg)' }}>
+            <a
+              href="https://github.com/chenzhao1221/draft-canvas-kiro-crew"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={starLabel}
+              title={starLabel}
+              style={{ color: 'var(--dc-muted)', padding: '4px 10px', fontSize: 12, textDecoration: 'none' }}
+            >
+              ☆ Star
+            </a>
+          </div>
+        </>
       ) : null}
     </div>
   );
