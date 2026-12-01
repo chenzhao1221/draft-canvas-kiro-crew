@@ -1,10 +1,10 @@
 # Install and test Draft Canvas
 
-Download the appropriate build from the [Kiroween release](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026). The plugin uses the model already available in the host. Draft Canvas has no separate sign-in or model key.
+Download the appropriate build from the [Kiroween storyboard release](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026-storyboard). The plugin uses the model already available in the host. Draft Canvas has no separate sign-in or model key.
 
 ## Kiro Crew
 
-Use Kiro Crew 0.12.2 or later on Windows. The submission was exercised on 0.13.1.
+Draft Canvas 0.1.20 targets Kiro Crew 0.12.2 or later on Windows, as declared in its manifest.
 
 1. Extract `draft-canvas-crew-app.zip` to a folder you can keep. Verify that `app.json` is at the top of that folder.
 2. In Kiro Crew, open Apps and choose **Install from local path**. Select the folder containing `app.json`. Enable Draft Canvas and review the requested chat read/send and event permissions.
@@ -16,17 +16,37 @@ Use Kiro Crew 0.12.2 or later on Windows. The submission was exercised on 0.13.1
 
 Use the official Windows desktop app with the bundled DSH runtime **0.2.2-rc.3**. Open the app once to initialize the desktop profile, then quit it fully before installing.
 
-1. Download `draft-canvas-dsh-0.1.0-desktop-0.2.2-rc.3.tgz` and keep it compressed.
+1. Download `draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz` and keep it compressed. If a prior copy is active, disable it first so only one Draft Canvas panel is registered.
 2. Run the bundled CLI in PowerShell. Substitute the full paths for your own DSH install and download.
 
    ```powershell
-   & 'C:\path\to\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\draft-canvas-dsh-0.1.0-desktop-0.2.2-rc.3.tgz' --offline
+   & 'C:\path\to\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz'
    ```
 
 3. Reopen DSH, start a session, and click **Draft Canvas** in the session header. Ask for the sample draft below using your configured model.
 4. Edit a line, select a different passage, and add a comment. The comment form floats over the editor so the text stays in place. Use **Show my changes** to review. The plugin can put the changes into the DSH message box for you to review and send.
 
-The DSH desktop demo uses a sample conversation to show local editing and comments. It does not exercise a live model reply on that host. The separate [DSH Web host notes](hosts/dsh.md) cover the Web build pinned to 0.2.2-rc.5.
+The original DSH desktop demo uses a sample conversation to show local editing and comments. The separate [DSH Web host notes](hosts/dsh.md) cover the Web build pinned to 0.2.2-rc.5.
+
+## Try a storyboard on either host
+
+Ask the agent to reply with the block below as a complete assistant message. Draft Canvas opens two shot cards. Click the visual-plan field in the first card, then ask for a close-up. Use the shot number to leave a note on the full shot. Switch from **Cards** to **Source** to make direct edits or compare the next revision.
+
+````text
+```draft id="lantern-storyboard" type="shot-list" title="The Lantern Walk"
+## S01 · 00:00-00:06
+- 口播：One lantern can turn a street into somewhere worth walking.
+- 隐喻：A light left on for a guest.
+- 画面：A warm lantern lights up on an empty doorstep.
+
+## S02 · 00:06-00:12
+- 口播：By dusk, every door has one.
+- 隐喻：A constellation at street level.
+- 画面：A wide shot shows the whole street lighting up.
+```
+````
+
+The three example field labels mean **Narration**, **Metaphor** and **Visuals**. See the [shot list format](SHOT_LIST.md) for more examples.
 
 ## Demo prompt
 

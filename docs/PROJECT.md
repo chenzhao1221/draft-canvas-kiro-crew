@@ -1,14 +1,15 @@
 # Draft Canvas 项目书
 
-版本：0.1.15（Kiro Crew 版）。本文给要把 Draft Canvas 移植到别的宿主（比如 WorkBuddy）的人看。
+版本：0.1.20（Kiro Crew 版）。本文给要把 Draft Canvas 移植到别的宿主（比如 WorkBuddy）的人看。
 
 相关文档：
 
 | 文档 | 内容 |
 |---|---|
 | `docs/TUTORIAL.md` | 用户教程：安装、使用 |
-| `docs/TROUBLESHOOTING.md` | 0.1.1 到 0.1.15 遇到的每个问题、原因、解决办法 |
+| `docs/TROUBLESHOOTING.md` | 0.1.1 到 0.1.19 遇到的每个问题、原因、解决办法 |
 | `docs/FENCE_SPEC.md` | 三种代码块格式的正式规格 |
+| `docs/SHOT_LIST.md` | 分镜稿（`type="shot-list"`）的格式、显示和框选换算 |
 | `docs/ADAPTER_INTERFACE.md` | 核心和宿主之间的接口规格（移植必读） |
 | `docs/hosts/kiro-crew.md` | Kiro Crew 宿主的实测事实和假设 |
 | `../UI-BRIEF.md` | UI 改版说明和配色 |
@@ -76,6 +77,10 @@ Draft Canvas 在聊天旁边开一个面板：
 
 AI 要靠一个技能文件学会这套格式：`packages/hosts/kiro-crew/skill/draft-fence.md`。
 
+**分镜稿：`draft` 加 `type="shot-list"`**（0.1.16 起）
+
+`draft` 块多写一个 `type="shot-list"`，面板就把它显示成镜头卡片，可以切回源码。版本、修改记录、框选意见都照常按源码算，`type` 不改别的。没写 `type` 的稿子不会被猜成分镜。格式和规则见 `docs/SHOT_LIST.md`，教 AI 写分镜的技能是 `packages/hosts/kiro-crew/skill/shot-list.md`。
+
 ## 4. 代码结构
 
 ```text
@@ -83,10 +88,13 @@ app/
   packages/
     core/            与宿主无关的逻辑：认块、版本库、算差异、拼消息、会话控制器
     ui/              React 面板（只依赖 core 和一个注入的 HostAdapter）
+                     0.1.19 起：样式表 stylesheet.ts、三套主题 theme.ts、图标 icons.tsx、音效 sound.ts
     hosts/
-      kiro-crew/     Kiro Crew 适配器 + 面板入口 + app.json + 技能文件
+      kiro-crew/     Kiro Crew 适配器 + 面板入口 + app.json + 技能文件（draft-fence、shot-list）
+      dsh/           DSH 版适配器（只在 dsh-host 分支上）
   scripts/
     package-crew.mjs     打包成 Crew 应用文件夹 dist/crew-app/
+    package-dsh.mjs      打包 DSH 插件（只在 dsh-host 分支上）
     check-licenses.mjs   检查打进包的依赖许可证
   docs/              规格和文档
 ```
@@ -97,7 +105,9 @@ app/
 | `@draft-canvas/ui` | React、CodeMirror 6、core | **原样复用**（要宿主能跑 React） |
 | `hosts/kiro-crew` | Crew 应用 SDK | **照着写一份新的** |
 
-测试：核心约 270 条，界面约 80 条，Crew 适配器约 120 条。`npm.cmd test` 全跑只要几秒。
+测试：核心约 270 条，界面约 95 条，Crew 适配器约 120 条（DSH 适配器约 210 条，在 `dsh-host` 上）。`npm.cmd test` 全跑只要几秒。
+
+分支：`master` 是 Kiro 版，`dsh-host` 是 DSH 版，两边共用 `core` 和 `ui`。前端和核心先在 `master` 改，再合进 `dsh-host`，合并时 `packages/ui` 整个取 `master` 的。WorkBuddy 版是另一个仓库（`draft-canvas-workbuddy`），自带一份 `core` 和 `ui`，要另外同步。
 
 ## 5. 宿主适配器接口（移植的核心）
 
@@ -179,6 +189,11 @@ app/
 | 0.1.13 | 添加意见后自动取消选中 |
 | 0.1.14 | 诊断日志；重读间隔缩到 5 秒 |
 | 0.1.15 | 读成功后自动清掉「Failed to fetch」 |
+| 0.1.16 | `type="shot-list"` 的稿子显示成镜头卡片，可切回源码；卡片上框选照常提意见（`docs/SHOT_LIST.md`） |
+| 0.1.17 | 分镜改成格子：镜号时间、口播、隐喻三排矮格，画面一个高格；不带「- 」、「镜 1」、「0–5s」的写法也能认 |
+| 0.1.18 | 意见框浮在选中文字的上方或下方，不再把面板往下挤；拖选时先藏起来 |
+| 0.1.19 | 前端整体重做（Gemini 设计）：蓝白、纸质、夜间三套主题，音效（默认关），分镜改成左边镜号、右边卡片；点分镜格子就对整格提意见，点镜号对整个镜头提意见 |
+| 0.1.20 | 音效开关会记住（`localStorage` 键 `draft-canvas:v1:sound`） |
 
 ## 10. 给 WorkBuddy 版的建议步骤
 

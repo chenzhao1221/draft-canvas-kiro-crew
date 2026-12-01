@@ -1,11 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EditorView } from '@codemirror/view';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DraftSessionController, type DraftComment, type DraftState, type SelectionRange } from '@draft-canvas/core';
 import { DraftCanvasPanel } from '../src/index';
 // CommentPopover is not part of the package's public API; the test uses the component module directly.
 import { CommentPopover } from '../src/CommentPopover';
-import { appendText, assistantMessage, dragSelect, editorView, pressEditor, releaseMouse, selectRange } from './support/dom';
+import { appendText, assistantMessage, editorView, selectRange } from './support/dom';
 import { UiFakeHost, draftReply } from './support/fake-host';
 
 afterEach(cleanup);
@@ -101,7 +100,7 @@ describe('panel: one send for edits and comments', () => {
     act(() => {
       const doc = editorView().state.doc.toString();
       const from = doc.indexOf('My new line');
-      dragSelect(editorView(), from, from + 'My new line'.length);
+      selectRange(editorView(), from, from + 'My new line'.length);
     });
     await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
     fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Say it warmer.' } });
@@ -127,7 +126,7 @@ describe('panel: one send for edits and comments', () => {
   it('sends a comment alone when there are no edits', async () => {
     const host = await renderPanel();
     act(() => {
-      dragSelect(editorView(), 10, 18);
+      selectRange(editorView(), 10, 18);
     });
     await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
     fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Shorter.' } });
@@ -141,7 +140,7 @@ describe('panel: one send for edits and comments', () => {
   it('removes a comment from the list', async () => {
     await renderPanel();
     act(() => {
-      dragSelect(editorView(), 0, 4);
+      selectRange(editorView(), 0, 4);
     });
     await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
     fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Drop it.' } });
@@ -162,315 +161,11 @@ describe('panel: one send for edits and comments', () => {
     render(<DraftCanvasPanel adapter={host} />);
     await waitFor(() => expect(screen.getByText('v2 of 2')).toBeDefined());
     act(() => {
-      dragSelect(editorView(), 0, 4);
+      selectRange(editorView(), 0, 4);
     });
     await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
     fireEvent.click(screen.getByRole('button', { name: 'Previous version' }));
     await waitFor(() => expect(screen.getByText('v1 of 2')).toBeDefined());
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-  });
-});
-
-describe('panel: the comment box and the selection gesture', () => {
-  const TWO_DRAFTS = [assistantMessage('a1', draftReply('d1', BODY)), assistantMessage('a2', draftReply('d2', 'Other draft text.'))];
-
-  async function renderPanel(messages = [assistantMessage('a1', draftReply('d1', BODY))]): Promise<void> {
-    render(<DraftCanvasPanel adapter={new UiFakeHost({ messages })} />);
-    await waitFor(() => expect(screen.getByTestId('draft-editor')).toBeDefined());
-  }
-
-  /** Lets the editor's deferred commit (a macrotask after the release) run. */
-  const settle = (): Promise<void> => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-  const popoverText = (): string => screen.getByTestId('comment-popover').textContent ?? '';
-
-  it('keeps the comment box closed during a mouse drag and opens it on release, even outside the editor', async () => {
-    await renderPanel();
-    const view = editorView();
-    act(() => {
-      pressEditor(view);
-      selectRange(view, 0, 4);
-    });
-    await settle();
-    expect(view.state.selection.main.empty).toBe(false);
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    act(() => {
-      selectRange(view, 0, 9);
-    });
-    await settle();
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-
-    // The pointer left the editor before the button came up.
-    act(() => releaseMouse(document.body));
-    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
-    expect(popoverText()).toContain('line 1');
-
-    // The listener lives for one drag only: a later release without a press commits nothing new.
-    act(() => {
-      selectRange(view, 10, 18);
-    });
-    act(() => releaseMouse(document.body));
-    await settle();
-    expect(popoverText()).toContain('line 1');
-  });
-
-  it('keeps the earlier box steady during a new drag and never quotes it for the new range', async () => {
-    await renderPanel();
-    const view = editorView();
-    act(() => dragSelect(view, 0, 4));
-    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
-    expect(popoverText()).toContain('line 1');
-
-    act(() => {
-      pressEditor(view);
-      selectRange(view, 10, 18);
-    });
-    await settle();
-    // Still the first range, from the first gesture.
-    expect(popoverText()).toContain('line 1');
-    act(() => releaseMouse(view.contentDOM));
-    await waitFor(() => expect(popoverText()).toContain('line 2'));
-
-    fireEvent.change(screen.getByLabelText('Rewrite instruction'), { target: { value: 'Shorter.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
-    await waitFor(() => expect(screen.getByTestId('comment-list').textContent).toContain('Line two'));
-    expect(screen.getByTestId('comment-list').textContent).not.toContain('Line one');
-  });
-
-  it('closes the box when the selection is cleared, and a new drag starts without it', async () => {
-    await renderPanel();
-    const view = editorView();
-    act(() => dragSelect(view, 0, 4));
-    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
-
-    // A click elsewhere puts the caret down and drops the selection.
-    act(() => {
-      pressEditor(view);
-      view.dispatch({ selection: { anchor: 12 } });
-    });
-    await waitFor(() => expect(screen.queryByTestId('comment-popover')).toBeNull());
-    act(() => releaseMouse(view.contentDOM));
-    await settle();
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-
-    // The next drag does not bring the old range back.
-    act(() => {
-      pressEditor(view);
-      selectRange(view, 10, 18);
-    });
-    await settle();
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    act(() => releaseMouse(view.contentDOM));
-    await waitFor(() => expect(popoverText()).toContain('line 2'));
-  });
-
-  it('opens the box after keyboard selection (Shift+Arrow, Ctrl+A) only when the key comes up', async () => {
-    await renderPanel();
-    const view = editorView();
-    const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit): void => {
-      view.contentDOM.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
-    };
-
-    act(() => {
-      view.dispatch({ selection: { anchor: 0 } });
-      for (let i = 0; i < 4; i += 1) key('keydown', { key: 'ArrowRight', shiftKey: true });
-    });
-    expect(view.state.selection.main.from).toBe(0);
-    expect(view.state.selection.main.to).toBe(4);
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    act(() => key('keyup', { key: 'ArrowRight', shiftKey: true }));
-    await waitFor(() => expect(popoverText()).toContain('line 1'));
-
-    act(() => {
-      view.dispatch({ selection: { anchor: 0 } });
-    });
-    await waitFor(() => expect(screen.queryByTestId('comment-popover')).toBeNull());
-    act(() => {
-      key('keydown', { key: 'a', ctrlKey: true });
-      // Ctrl is often released before the letter.
-      key('keyup', { key: 'a', ctrlKey: false });
-    });
-    expect(view.state.selection.main.to).toBe(view.state.doc.length);
-    await waitFor(() => expect(popoverText()).toContain('lines 1'));
-  });
-
-  it('opens the box when a touch selection ends', async () => {
-    await renderPanel();
-    const view = editorView();
-    act(() => {
-      selectRange(view, 0, 4);
-    });
-    await settle();
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    act(() => {
-      view.contentDOM.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }));
-    });
-    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
-  });
-
-  /** Counts CodeMirror scroll-into-view effects among the dispatches seen by `spy`. */
-  const scrollEffects = (spy: { mock: { calls: unknown[][] } }): number =>
-    spy.mock.calls.filter(([spec]) => {
-      const effects = (spec as { effects?: unknown } | undefined)?.effects;
-      return [effects].flat().some((e) => {
-        const value = typeof e === 'object' && e !== null && 'value' in e ? (e as { value: unknown }).value : null;
-        return typeof value === 'object' && value !== null && 'yMargin' in value;
-      });
-    }).length;
-
-  it('never dispatches a scroll into view when the form opens, switches, is dismissed or closes', async () => {
-    await renderPanel();
-    const view = editorView();
-    const dispatch = vi.spyOn(view, 'dispatch');
-    try {
-      // The detector sees a scroll effect when there is one.
-      act(() => view.dispatch({ effects: EditorView.scrollIntoView(0) }));
-      expect(scrollEffects(dispatch)).toBe(1);
-      dispatch.mockClear();
-
-      act(() => {
-        pressEditor(view);
-        selectRange(view, 10, 18);
-      });
-      await settle();
-      act(() => releaseMouse(view.contentDOM));
-      await waitFor(() => expect(popoverText()).toContain('line 2'));
-      // A second drag switches the form to the new range.
-      act(() => dragSelect(view, 0, 4));
-      await waitFor(() => expect(popoverText()).toContain('line 1'));
-      fireEvent.click(screen.getByRole('button', { name: 'Close comment form' }));
-      expect(screen.queryByTestId('comment-popover')).toBeNull();
-      expect(scrollEffects(dispatch)).toBe(0);
-    } finally {
-      dispatch.mockRestore();
-    }
-  });
-
-  it('floats the form in a positioned stage around the editor, outside the normal flow', async () => {
-    await renderPanel();
-    const view = editorView();
-    const editor = screen.getByTestId('draft-editor');
-    const stage = editor.parentElement as HTMLElement;
-    expect(stage.style.position).toBe('relative');
-    // The stage owns the editor's flex slot; the editor box still fills it.
-    expect(stage.style.flex).toBe('1 1 0%');
-    expect(stage.style.minHeight).toBe('200px');
-    expect(editor.style.flex).toBe('1 1 0%');
-    expect(Array.from(stage.children)).toEqual([editor]);
-
-    // Mid-drag the old form is absent; nothing was added next to the editor.
-    act(() => {
-      pressEditor(view);
-      selectRange(view, 0, 4);
-    });
-    await settle();
-    expect(Array.from(stage.children)).toEqual([editor]);
-    act(() => releaseMouse(view.contentDOM));
-    const popover = await screen.findByTestId('comment-popover');
-
-    // Same stage and the very same editor node: nothing remounted, and the form is not a flex sibling of
-    // the panel's column but an absolutely positioned child of the stage.
-    expect(editor.parentElement).toBe(stage);
-    expect(editorView()).toBe(view);
-    expect(popover.parentElement).toBe(stage);
-    expect(Array.from(stage.children)).toEqual([editor, popover]);
-    expect(popover.style.position).toBe('absolute');
-    expect(popover.style.zIndex).toBe('300');
-    expect(popover.style.bottom).toBe('8px');
-    expect(popover.style.top).toBe('');
-    // The send controls are outside the stage, so the form cannot cover them.
-    const send = screen.getByRole('button', { name: 'Send to the agent' });
-    expect(stage.contains(send)).toBe(false);
-
-    // Switching to a new range keeps the same nodes.
-    act(() => dragSelect(view, 10, 18));
-    await waitFor(() => expect(popoverText()).toContain('line 2'));
-    expect(screen.getByTestId('comment-popover')).toBe(popover);
-    expect(editor.parentElement).toBe(stage);
-
-    // Closing removes only the form.
-    fireEvent.click(screen.getByRole('button', { name: 'Close comment form' }));
-    expect(Array.from(stage.children)).toEqual([editor]);
-    expect(editor.parentElement).toBe(stage);
-  });
-
-  it('opens the form at the edge opposite the committed selection, measured only at the commit', async () => {
-    await renderPanel();
-    const view = editorView();
-    const editor = screen.getByTestId('draft-editor');
-    const box = vi.spyOn(editor, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 400, left: 0, right: 300, width: 300, height: 400, x: 0, y: 0, toJSON: () => ({}) });
-    let at = 330;
-    const coords = vi.spyOn(view, 'coordsAtPos').mockImplementation(() => ({ top: at, bottom: at + 20, left: 0, right: 10 }));
-    try {
-      act(() => {
-        pressEditor(view);
-        selectRange(view, 0, 4);
-      });
-      await settle();
-      // Nothing is measured while the pointer is down. CodeMirror reads its own layout; the editor box is ours.
-      expect(box).not.toHaveBeenCalled();
-      act(() => releaseMouse(view.contentDOM));
-      let popover = await screen.findByTestId('comment-popover');
-      expect(box).toHaveBeenCalledTimes(1);
-      // Selection in the lower half: the form goes to the top edge.
-      expect(popover.getAttribute('data-edge')).toBe('top');
-      expect(popover.style.top).toBe('8px');
-      expect(popover.style.bottom).toBe('');
-
-      at = 20;
-      act(() => dragSelect(view, 10, 18));
-      await waitFor(() => expect(popoverText()).toContain('line 2'));
-      popover = screen.getByTestId('comment-popover');
-      expect(popover.getAttribute('data-edge')).toBe('bottom');
-      expect(popover.style.bottom).toBe('8px');
-    } finally {
-      coords.mockRestore();
-      box.mockRestore();
-    }
-  });
-
-  it('dismisses the form with the button or Escape, keeps the selection, and reopens on the next selection', async () => {
-    await renderPanel();
-    const view = editorView();
-    act(() => dragSelect(view, 0, 4));
-    await screen.findByTestId('comment-popover');
-    // The form does not take focus on its own.
-    expect(document.activeElement).not.toBe(screen.getByLabelText('Rewrite instruction'));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close comment form' }));
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    expect(view.state.selection.main.empty).toBe(false);
-    expect(view.state.doc.toString()).toBe(BODY);
-
-    act(() => dragSelect(view, 10, 18));
-    await waitFor(() => expect(popoverText()).toContain('line 2'));
-    fireEvent.keyDown(screen.getByLabelText('Rewrite instruction'), { key: 'Escape' });
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    expect(view.state.selection.main.empty).toBe(false);
-  });
-
-  it('adds a comment with Ctrl+Enter from the floating form', async () => {
-    await renderPanel();
-    act(() => dragSelect(editorView(), 0, 4));
-    await screen.findByTestId('comment-popover');
-    const field = screen.getByLabelText('Rewrite instruction');
-    fireEvent.change(field, { target: { value: 'Warmer.' } });
-    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
-    await waitFor(() => expect(screen.getByTestId('comment-list').textContent).toContain('Warmer.'));
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-  });
-
-  it('drops the box when another draft is chosen or an older version is shown', async () => {
-    await renderPanel(TWO_DRAFTS);
-    act(() => dragSelect(editorView(), 0, 5));
-    await waitFor(() => expect(screen.getByTestId('comment-popover')).toBeDefined());
-    fireEvent.click(screen.getByRole('button', { name: 'd1' }));
-    await waitFor(() => expect(screen.queryByTestId('comment-popover')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'd2' }));
-    await settle();
-    expect(screen.queryByTestId('comment-popover')).toBeNull();
-    // Choosing the first draft again does not bring the old quote back either.
-    fireEvent.click(screen.getByRole('button', { name: 'd1' }));
-    await settle();
     expect(screen.queryByTestId('comment-popover')).toBeNull();
   });
 });

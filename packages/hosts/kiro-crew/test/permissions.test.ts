@@ -79,9 +79,9 @@ describe('app.json permissions.api', () => {
 });
 
 describe('app.json version', () => {
-  it('is 0.1.15 (Crew recognizes an update by this field)', () => {
+  it('is 0.1.20 (Crew recognizes an update by this field)', () => {
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as { version?: string };
-    expect(manifest.version).toBe('0.1.15');
+    expect(manifest.version).toBe('0.1.20');
   });
 
   it('asks for chat events of user-opened chats only (slots:user, not slots:all)', () => {

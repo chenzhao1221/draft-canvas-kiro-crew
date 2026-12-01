@@ -4,7 +4,9 @@
 
 The Kiroween 2026 entry runs as a Kiro Crew app and as a DeepSeek Harness Desktop plugin on Windows. Both use the same editor and [adapter interface](docs/ADAPTER_INTERFACE.md). The DSH build is a preview pinned to the desktop runtime shown in the install guide.
 
-[Download the builds](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026) · [Install and test](docs/KIROWEEN-TEST.md) · [Build for Crew](#install-into-kiro-crew) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
+[Download the storyboard builds](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026-storyboard) · [Install and test](docs/KIROWEEN-TEST.md) · [Build for Crew](#install-into-kiro-crew) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
+
+A video plan can open as a set of shot cards, each with timing, narration, a metaphor and a visual direction. Click a field to comment on it or click the shot number to comment on the whole shot. Switch to source view to edit the text. The agent’s revised shot list stays in the same version history. [Shot list format](docs/SHOT_LIST.md)
 
 ## What it does
 

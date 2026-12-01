@@ -3,13 +3,19 @@ import { DEFAULT_TEXT_STYLE, parseTextStyle, serializeTextStyle } from '@draft-c
 import {
   DISMISSED_BANNERS_PREF_KEY,
   LOCALE_PREF_KEY,
+  SOUND_PREF_KEY,
   TEXT_STYLE_PREF_KEY,
+  THEME_PREF_KEY,
   readStoredDismissedBanners,
   readStoredLocale,
+  readStoredSound,
   readStoredTextStyle,
+  readStoredTheme,
   writeStoredDismissedBanners,
   writeStoredLocale,
+  writeStoredSound,
   writeStoredTextStyle,
+  writeStoredTheme,
   type PrefStorage,
 } from '../src/prefs';
 
@@ -41,6 +47,35 @@ describe('preference keys', () => {
     expect(LOCALE_PREF_KEY).toBe('draft-canvas:dsh:v1:locale');
     expect(TEXT_STYLE_PREF_KEY).toBe('draft-canvas:dsh:v1:text-style');
     expect(DISMISSED_BANNERS_PREF_KEY).toBe('draft-canvas:dsh:v1:dismissed-banners');
+    expect(THEME_PREF_KEY).toBe('draft-canvas:dsh:v1:theme');
+    expect(SOUND_PREF_KEY).toBe('draft-canvas:dsh:v1:sound');
+  });
+});
+
+describe('theme and sound preferences', () => {
+  it('are null when nothing is stored', () => {
+    const storage = new MemoryStorage();
+    expect(readStoredTheme(storage)).toBeNull();
+    expect(readStoredSound(storage)).toBeNull();
+  });
+
+  it('round-trip the theme and the sound switch', () => {
+    const storage = new MemoryStorage();
+    writeStoredTheme('paper', storage);
+    writeStoredSound(true, storage);
+    expect(storage.items.get(THEME_PREF_KEY)).toBe('paper');
+    expect(storage.items.get(SOUND_PREF_KEY)).toBe('on');
+    expect(readStoredTheme(storage)).toBe('paper');
+    expect(readStoredSound(storage)).toBe('on');
+    writeStoredSound(false, storage);
+    expect(readStoredSound(storage)).toBe('off');
+  });
+
+  it('survive a failing store', () => {
+    expect(readStoredTheme(FAILING)).toBeNull();
+    expect(readStoredSound(FAILING)).toBeNull();
+    expect(() => writeStoredTheme('dark', FAILING)).not.toThrow();
+    expect(() => writeStoredSound(true, FAILING)).not.toThrow();
   });
 });
 

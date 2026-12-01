@@ -24,10 +24,12 @@ const DSH_TOKENS: Record<string, string> = {
  */
 export function dshCssVariables(scheme: 'light' | 'dark'): Record<string, string> {
   const base = scheme === 'dark' ? DARK_THEME_VARIABLES : LIGHT_THEME_VARIABLES;
+  // Only the variables DSH has a token for. The panel fills the rest (glass, shadows, card tints) from its
+  // own theme, which it picks from the `--dc-bg` fallback: dark for the dark scheme.
   const out: Record<string, string> = {};
-  for (const [name, fallback] of Object.entries(base)) {
-    const token = DSH_TOKENS[name];
-    out[name] = token === undefined ? fallback : `var(${token}, ${fallback})`;
+  for (const [name, token] of Object.entries(DSH_TOKENS)) {
+    const fallback = base[name];
+    out[name] = fallback === undefined ? `var(${token})` : `var(${token}, ${fallback})`;
   }
   return out;
 }

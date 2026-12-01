@@ -50,7 +50,7 @@ npm run package:dsh:desktop     # node scripts/package-dsh.mjs --desktop
 npm run check:dsh:desktop       # node scripts/check-dsh-bundle.mjs --desktop
 ```
 
-Output (separate from the Web files): `dist/dsh-plugin-desktop-0.2.2-rc.3/` and `dist/draft-canvas-dsh-0.1.0-desktop-0.2.2-rc.3.tgz`. Both come from the same sources. The packaged manifest has `engines.dsh` `0.2.2-rc.3`, and the panel reports that version as the DSH host version.
+Output (separate from the Web files): `dist/dsh-plugin-desktop-0.2.2-rc.3/` and `dist/draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz`. Both come from the same sources. The packaged manifest has `engines.dsh` `0.2.2-rc.3`, and the panel reports that version as the DSH host version.
 
 Compatibility with rc.5 was checked by reading the installed files only: the Client packages this host uses (`dsh-api-session-controller`, `dsh-client-ui-sidebar-right`, `dsh-client-ui-conversation`, `dsh-client-ui-session`, `dsh-client-ui-theme`, `dsh-client-locale`, `dsh-client-modules`, `dsh-web-app`, `dsh-web-frontend`) have the same code in rc.3 and rc.5, apart from CSS-module class hashes and the build commit id. The rc.3 changes that remain are in web search routing and are not used here.
 
@@ -60,7 +60,7 @@ Install steps:
 2. Install the tarball with the CLI bundled in the Desktop folder:
 
    ```powershell
-   & 'C:\path\to\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\app\dist\draft-canvas-dsh-0.1.0-desktop-0.2.2-rc.3.tgz' --offline
+   & 'C:\path\to\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\app\dist\draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz' --offline
    ```
 
    For a test install, set `DSH_HOME` and use a separate Electron data folder so your main profile is not changed.

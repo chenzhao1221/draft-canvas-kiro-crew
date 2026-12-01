@@ -1,7 +1,18 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState, type PointerEvent, type ReactElement } from 'react';
 import type { DraftComment, DraftSendResult, DraftSessionController, DraftState, NoticeLevel } from '@draft-canvas/core';
 import { useI18n } from './i18n';
-import { bannerStyle, styles } from './styles';
+import {
+  IconCheckList,
+  IconChevronDown,
+  IconChevronUp,
+  IconClose,
+  IconComment,
+  IconDiff,
+  IconSend,
+  IconTrash,
+} from './icons';
+import type { SoundCue } from './sound';
+import { bannerStyle, color, styles } from './styles';
 
 export const LABEL_ADD = 'Add changes to my message';
 export const LABEL_UPDATE = 'Update changes in my message';
@@ -62,11 +73,13 @@ export interface StagingBarProps {
   onRemoveComment: (index: number) => void;
   /** Called after a successful send so the panel can clear the comment list. */
   onSent: () => void;
+  /** Optional sound feedback hook provided by the panel. */
+  onSoundCue?: (cue: SoundCue) => void;
 }
 
 /**
- * The action bar below the editor. ONE button sends the user's edits and comments together
- * (`DraftSessionController.sendAll`): edits as changelogs first, then the comments.
+ * Floating frosted-glass command dock anchored at the bottom of the workspace. ONE primary button
+ * sends edits and comments together (`DraftSessionController.sendAll`).
  */
 export function StagingBar({
   controller,
@@ -77,11 +90,13 @@ export function StagingBar({
   comments,
   onRemoveComment,
   onSent,
+  onSoundCue,
 }: StagingBarProps): ReactElement {
   const { t, msg } = useI18n();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DraftSendResult | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [commentsCollapsed, setCommentsCollapsed] = useState(false);
 
   // A send result no longer describes the state once the user edits again or adds a comment.
   const selectedStatus = selected.status;
@@ -93,6 +108,7 @@ export function StagingBar({
   }, [selectedStatus]);
   useEffect(() => {
     if (comments.length > 0) setResult((current) => (current?.status === 'sent' ? null : current));
+    if (comments.length === 0) setCommentsCollapsed(false);
   }, [comments.length]);
 
   const enabled = canSend(drafts, comments) && !busy;
@@ -124,94 +140,126 @@ export function StagingBar({
       .finally(() => setBusy(false));
   };
 
+  const onSpotlightMove = (e: PointerEvent<HTMLButtonElement>): void => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="staging-bar">
+    <div className="dc-dock-wrap" data-testid="staging-bar">
       {selected.changelogError !== undefined ? (
-        <div style={bannerStyle('warning')} role="alert">
+        <div className="dc-banner" style={bannerStyle('warning')} role="alert">
           {msg(selected.changelogError.message)}
         </div>
       ) : null}
       {selected.status === 'sent' && !waiting ? (
-        <div style={bannerStyle('info')} role="status">
+        <div className="dc-banner" style={bannerStyle('info')} role="status">
           {t('stage.sent')}
         </div>
       ) : null}
       {waiting ? (
-        <div style={bannerStyle('info')} role="status">
+        <div className="dc-banner" style={bannerStyle('info')} role="status">
           {t('rewrite.waiting')}
         </div>
       ) : null}
 
       {comments.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="comment-list">
-          <div style={styles.row}>
-            <span style={styles.sectionTitle}>{t('comment.list', { n: comments.length })}</span>
+        <div className="dc-queue-drawer" data-testid="comment-list">
+          <div
+            className="dc-queue-head"
+            style={commentsCollapsed ? { borderBottom: 'none' } : undefined}
+          >
+            <span style={{ color: color.accent, display: 'inline-flex', alignItems: 'center' }}>
+              <IconComment size={12} />
+            </span>
+            <span>{t('comment.list', { n: comments.length })}</span>
             <span style={styles.spacer} />
             <span style={styles.label}>{t('comment.hint')}</span>
-          </div>
-          {comments.map((comment, index) => (
-            <div
-              key={`${comment.draftId}:${index}`}
-              style={{
-                ...styles.box,
-                ...(result?.commentIndex === index ? { borderColor: 'var(--dc-warning, #A87430)' } : {}),
+            <button
+              type="button"
+              className="dc-btn dc-btn-ghost dc-btn-icon"
+              aria-expanded={!commentsCollapsed}
+              aria-label={commentsCollapsed ? t('comment.expand') : t('comment.collapse')}
+              title={commentsCollapsed ? t('comment.expand') : t('comment.collapse')}
+              onClick={() => {
+                onSoundCue?.('tap');
+                setCommentsCollapsed((c) => !c);
               }}
             >
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                <div style={{ ...styles.quote, flex: 1, minWidth: 0 }}>
-                  {drafts.length > 1 ? <span>{labelOf(comment.draftId)} · </span> : null}
-                  {shorten(comment.quote, 80)}
-                </div>
-                <button
-                  type="button"
-                  style={styles.buttonGhost}
-                  aria-label={t('comment.remove')}
-                  title={t('comment.remove')}
-                  onClick={() => onRemoveComment(index)}
+              {commentsCollapsed ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+            </button>
+          </div>
+          {!commentsCollapsed ? (
+            <div className="dc-queue-list">
+              {comments.map((comment, index) => (
+                <div
+                  key={`${comment.draftId}:${index}`}
+                  className="dc-queue-item"
+                  style={result?.commentIndex === index ? { background: color.warnBg } : undefined}
                 >
-                  ×
-                </button>
-              </div>
-              <div style={{ fontSize: 14, lineHeight: 1.6, paddingLeft: 4 }}>{comment.instruction}</div>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                    <div style={{ ...styles.quote, flex: 1, minWidth: 0 }}>
+                      {drafts.length > 1 ? <span>{labelOf(comment.draftId)} · </span> : null}
+                      {shorten(comment.quote, 80)}
+                    </div>
+                    <button
+                      type="button"
+                      className="dc-btn dc-btn-ghost dc-btn-icon"
+                      aria-label={t('comment.remove')}
+                      title={t('comment.remove')}
+                      onClick={() => onRemoveComment(index)}
+                    >
+                      <IconClose size={12} />
+                    </button>
+                  </div>
+                  <div style={{ fontSize: 13, lineHeight: 1.5, paddingLeft: 4 }}>{comment.instruction}</div>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : null}
         </div>
       ) : null}
 
-      <div style={styles.bottomBar}>
-      <div style={styles.row}>
-        <button
-          type="button"
-          style={{ ...styles.buttonPrimary, ...(!enabled ? styles.buttonDisabled : {}) }}
-          disabled={!enabled}
-          onClick={onSend}
-          data-testid="send-button"
-        >
-          {t('send.button')}
-        </button>
+      <div className="dc-dock-pill">
         {hasChanges ? (
-          <button type="button" style={styles.button} onClick={onToggleShowChanges}>
+          <button
+            type="button"
+            className={`dc-btn dc-btn-sm${showingChanges ? ' dc-btn-active' : ''}`}
+            onClick={onToggleShowChanges}
+          >
+            <IconDiff size={12} />
             {showingChanges ? t('stage.hideChanges') : t('stage.showChanges')}
           </button>
         ) : null}
         {canReview ? (
-          <button type="button" style={styles.button} onClick={() => controller.openReview(selected.draftId)}>
+          <button type="button" className="dc-btn dc-btn-sm" onClick={() => controller.openReview(selected.draftId)}>
+            <IconCheckList size={12} />
             {t('stage.review')}
           </button>
         ) : null}
         <span style={styles.spacer} />
         {hasChanges && !confirmingDiscard ? (
-          <button type="button" style={styles.buttonDanger} onClick={() => setConfirmingDiscard(true)}>
+          <button
+            type="button"
+            className="dc-btn dc-btn-danger dc-btn-sm"
+            onClick={() => {
+              onSoundCue?.('tap');
+              setConfirmingDiscard(true);
+            }}
+          >
+            <IconTrash size={12} />
             {t('stage.discard')}
           </button>
         ) : null}
         {hasChanges && confirmingDiscard ? (
           <>
-            <span style={styles.muted}>{t('stage.discardConfirm')}</span>
+            <span style={{ ...styles.muted, fontSize: 11.5 }}>{t('stage.discardConfirm')}</span>
             <button
               type="button"
-              style={styles.buttonDanger}
+              className="dc-btn dc-btn-danger dc-btn-sm"
               onClick={() => {
+                onSoundCue?.('discard');
                 setConfirmingDiscard(false);
                 setResult(null);
                 controller.discardChanges(selected.draftId);
@@ -219,19 +267,33 @@ export function StagingBar({
             >
               {t('stage.discardYes')}
             </button>
-            <button type="button" style={styles.button} onClick={() => setConfirmingDiscard(false)}>
+            <button type="button" className="dc-btn dc-btn-sm" onClick={() => setConfirmingDiscard(false)}>
               {t('stage.keep')}
             </button>
           </>
         ) : null}
+        <button
+          type="button"
+          className="dc-send-btn"
+          disabled={!enabled}
+          onClick={onSend}
+          onPointerMove={onSpotlightMove}
+          data-testid="send-button"
+        >
+          <IconSend size={13} />
+          {t('send.button')}
+        </button>
       </div>
 
       {result !== null ? (
-        <div style={bannerStyle(resultLevel(result))} role={result.status === 'sent' || result.status === 'queued_in_composer' ? 'status' : 'alert'}>
+        <div
+          className="dc-banner"
+          style={bannerStyle(resultLevel(result))}
+          role={result.status === 'sent' || result.status === 'queued_in_composer' ? 'status' : 'alert'}
+        >
           {msg(result.message)}
         </div>
       ) : null}
-      </div>
     </div>
   );
 }

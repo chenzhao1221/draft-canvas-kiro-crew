@@ -7,7 +7,18 @@ export type { DraftSession } from './useDraftSession';
 export { LABEL_ADD, LABEL_ALREADY, LABEL_UPDATE, stageButtonState } from './StagingBar';
 export type { StageButtonState } from './StagingBar';
 export { DEFAULT_LOCALE, createI18n, localeFromTag, parseLocale, resolveLocale } from './i18n';
-export { DARK_THEME_VARIABLES, LIGHT_THEME_VARIABLES } from './styles';
+export {
+  BLUE_THEME_VARIABLES,
+  DARK_THEME_VARIABLES,
+  DEFAULT_THEME,
+  LIGHT_THEME_VARIABLES,
+  PAPER_THEME_VARIABLES,
+  THEME_PRESETS,
+  THEME_VARIABLES,
+  inferThemeFromHostVariables,
+  parseThemePreset,
+} from './theme';
+export type { ThemePreset } from './theme';
 export {
   DEFAULT_TEXT_STYLE,
   EDITOR_FONTS,

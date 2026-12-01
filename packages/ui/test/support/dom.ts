@@ -37,20 +37,3 @@ export function replaceText(view: EditorView, text: string): void {
 export function selectRange(view: EditorView, from: number, to: number): void {
   view.dispatch({ selection: { anchor: from, head: to } });
 }
-
-/** Presses the primary mouse button on the editor text, as the start of a drag selection. */
-export function pressEditor(view: EditorView): void {
-  view.contentDOM.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1 }));
-}
-
-/** Releases the primary mouse button. It goes to the document, so it also covers a release outside the editor. */
-export function releaseMouse(target: EventTarget = document): void {
-  target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, buttons: 0 }));
-}
-
-/** Presses on the editor, marks `from`..`to` as the pointer moves, and releases: a whole mouse selection. */
-export function dragSelect(view: EditorView, from: number, to: number): void {
-  pressEditor(view);
-  selectRange(view, from, to);
-  releaseMouse(view.contentDOM);
-}

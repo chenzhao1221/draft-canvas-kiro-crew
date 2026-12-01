@@ -7,8 +7,12 @@ import { OPEN_HINT, OPEN_HINTS, readStoredLocale, writeStoredLocale } from './lo
 import {
   readStoredDismissedBanners,
   readStoredTextStyle,
+  readStoredSound,
+  readStoredTheme,
   writeStoredDismissedBanners,
+  writeStoredSound,
   writeStoredTextStyle,
+  writeStoredTheme,
 } from './textStyle';
 import { chatEventsGranted } from './grants';
 import { diag, diagText } from './diag';
@@ -56,6 +60,8 @@ export default function DraftCanvasTab(): ReactElement {
   // Language: the user's stored toggle choice is read once; the panel resolves the rest (see locale.ts).
   const storedLocale = useMemo(() => readStoredLocale(), []);
   const storedTextStyle = useMemo(() => readStoredTextStyle(), []);
+  const storedTheme = useMemo(() => readStoredTheme(), []);
+  const storedSound = useMemo(() => readStoredSound(), []);
   const storedDismissedBanners = useMemo(() => readStoredDismissedBanners(), []);
 
   // The three frames the adapter turns into HostEvents. The hooks unsubscribe on cleanup.
@@ -93,6 +99,10 @@ export default function DraftCanvasTab(): ReactElement {
       onLocaleChange={writeStoredLocale}
       storedTextStyle={storedTextStyle}
       onTextStyleChange={writeStoredTextStyle}
+      storedTheme={storedTheme}
+      onThemeChange={writeStoredTheme}
+      storedSound={storedSound}
+      onSoundChange={writeStoredSound}
       liveUpdates={chatEventsGranted(info.permissions?.events)}
       refreshIntervalMs={REFRESH_INTERVAL_MS}
       storedDismissedBanners={storedDismissedBanners}

@@ -10,10 +10,14 @@ import { OPEN_HINTS, mapDshLocale } from '../locale';
 import {
   readStoredDismissedBanners,
   readStoredLocale,
+  readStoredSound,
   readStoredTextStyle,
+  readStoredTheme,
   writeStoredDismissedBanners,
   writeStoredLocale,
+  writeStoredSound,
   writeStoredTextStyle,
+  writeStoredTheme,
 } from '../prefs';
 import { dshCssVariables } from '../theme';
 import type { DraftCanvasFace } from './ops';
@@ -107,6 +111,8 @@ export function DraftCanvasTabBody(props: DraftCanvasTabBodyProps): ReactElement
   // Stored choices are read once, when the body mounts.
   const storedLocale = useMemo(() => readStoredLocale(), []);
   const storedTextStyle = useMemo(() => readStoredTextStyle(), []);
+  const storedTheme = useMemo(() => readStoredTheme(), []);
+  const storedSound = useMemo(() => readStoredSound(), []);
   const storedDismissedBanners = useMemo(() => readStoredDismissedBanners(), []);
 
   const lastVisible = useRef<boolean | undefined>(undefined);
@@ -136,6 +142,10 @@ export function DraftCanvasTabBody(props: DraftCanvasTabBodyProps): ReactElement
           onLocaleChange={writeStoredLocale}
           storedTextStyle={storedTextStyle}
           onTextStyleChange={writeStoredTextStyle}
+          storedTheme={storedTheme}
+          onThemeChange={writeStoredTheme}
+          storedSound={storedSound}
+          onSoundChange={writeStoredSound}
           storedDismissedBanners={storedDismissedBanners}
           onDismissedBannersChange={writeStoredDismissedBanners}
           diagnostics={diagnostics}

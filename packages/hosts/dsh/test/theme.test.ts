@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DARK_THEME_VARIABLES, LIGHT_THEME_VARIABLES } from '@draft-canvas/ui';
+import { DARK_THEME_VARIABLES, LIGHT_THEME_VARIABLES, inferThemeFromHostVariables } from '@draft-canvas/ui';
 import { dshCssVariables } from '../src/theme';
 
 const PANEL_KEYS = [
@@ -36,7 +36,12 @@ describe('dshCssVariables', () => {
   }
 
   it('uses the dark fallbacks for the dark scheme and the light fallbacks otherwise', () => {
-    expect(dshCssVariables('dark')['--dc-bg']).toBe('var(--dsw-alias-bg-base, #1D1F22)');
-    expect(dshCssVariables('light')['--dc-bg']).toBe('var(--dsw-alias-bg-base, #F0EFEB)');
+    expect(dshCssVariables('dark')['--dc-bg']).toBe(`var(--dsw-alias-bg-base, ${DARK_THEME_VARIABLES['--dc-bg']})`);
+    expect(dshCssVariables('light')['--dc-bg']).toBe(`var(--dsw-alias-bg-base, ${LIGHT_THEME_VARIABLES['--dc-bg']})`);
+  });
+
+  it('makes the panel pick its dark theme for the dark scheme and its light theme otherwise', () => {
+    expect(inferThemeFromHostVariables(dshCssVariables('dark'))).toBe('dark');
+    expect(inferThemeFromHostVariables(dshCssVariables('light'))).toBe('blue');
   });
 });

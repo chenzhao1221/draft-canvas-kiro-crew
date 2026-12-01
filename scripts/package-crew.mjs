@@ -122,10 +122,13 @@ async function main() {
   writeFileSync(METAFILE, `${JSON.stringify(result.metafile, null, 2)}\n`);
 
   cpSync(appJsonPath, join(APP_DIR, 'app.json'));
-  const skillSource = join(HOST_PACKAGE, 'skill', 'draft-fence.md');
-  if (!existsSync(skillSource)) fail('skill/draft-fence.md is missing');
+  const skills = ['draft-fence.md', 'shot-list.md'];
   mkdirSync(join(APP_DIR, 'skill'), { recursive: true });
-  cpSync(skillSource, join(APP_DIR, 'skill', 'draft-fence.md'));
+  for (const skill of skills) {
+    const source = join(HOST_PACKAGE, 'skill', skill);
+    if (!existsSync(source)) fail(`skill/${skill} is missing`);
+    cpSync(source, join(APP_DIR, 'skill', skill));
+  }
 
   // --- static checks -------------------------------------------------------------------------
   const problems = [];
@@ -134,7 +137,9 @@ async function main() {
   if (packagedManifest.contributes.panelTabs[0].entry !== entry) problems.push('app.json entry changed during packaging');
   if (!existsSync(outfile)) problems.push(`missing entry file ${relative(ROOT, outfile)}`);
   if (existsSync(join(APP_DIR, 'ui', 'ui'))) problems.push('ui/ui directory exists (double path)');
-  if (!existsSync(join(APP_DIR, 'skill', 'draft-fence.md'))) problems.push('skill/draft-fence.md was not emitted');
+  for (const skill of skills) {
+    if (!existsSync(join(APP_DIR, 'skill', skill))) problems.push(`skill/${skill} was not emitted`);
+  }
 
   const inputs = Object.keys(result.metafile.inputs);
   copyBundleLicenses(ROOT, APP_DIR, inputs);
