@@ -71,6 +71,7 @@ export const PANEL_STYLESHEET = `
 
 .dc-draft-tabs {
   display: flex;
+  flex: 1 1 min-content;
   align-items: center;
   gap: 5px;
   padding: 2px;
@@ -90,15 +91,40 @@ export const PANEL_STYLESHEET = `
   height: 30px;
   padding: 0 10px;
   border-radius: 9px;
-  display: inline-flex;
+  display: inline-grid;
+  /* The icon, type and optional status marks keep their intrinsic widths. */
+  grid-template-columns: max-content max-content minmax(0, max-content);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
   align-items: center;
   gap: 6px;
   cursor: pointer;
   white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: min-content;
   max-width: 185px;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 130ms var(--dc-ease-out);
+}
+.dc-draft-heading {
+  display: flex;
+  flex: 1 1 min-content;
+  min-width: min-content;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dc-draft-heading > :not(.dc-draft-tab-title) {
+  flex: none;
+}
+.dc-draft-tab-title {
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 130ms var(--dc-ease-out);
+}
+.dc-draft-heading > .dc-draft-tab-title {
+  flex: 1;
+  width: 0;
 }
 .dc-draft-tab[aria-pressed="true"] {
   color: var(--dc-fg, #0F172A);
@@ -669,13 +695,12 @@ export const PANEL_STYLESHEET = `
 }
 
 .dc-dock-wrap {
-  position: sticky;
-  bottom: 0;
+  position: relative;
   z-index: 25;
-  width: 100%;
+  flex-shrink: 0;
+  width: calc(100% - 36px);
   max-width: 580px;
-  margin: auto auto 0;
-  padding-top: 8px;
+  margin: 0 auto 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;

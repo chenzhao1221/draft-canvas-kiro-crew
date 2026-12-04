@@ -221,6 +221,7 @@ describe('panel in Chinese', () => {
     expect(screen.getByTestId('version-label').textContent).toBe('第 1 版，共 1 版');
     const button = screen.getByRole('button', { name: '发给 AI' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+    expect(screen.getByTestId('send-nothing').textContent).toBe('没有改动');
 
     act(() => {
       appendText(editorView(), '\nA line I added.');
@@ -322,7 +323,8 @@ describe('text size and font', () => {
         onTextStyleChange={(s) => changes.push(s)}
       />,
     );
-    await waitFor(() => expect(screen.getByTestId('text-style')).toBeDefined());
+    fireEvent.click(await screen.findByTestId('prefs-toggle'));
+    expect(screen.getByTestId('text-style')).toBeDefined();
     const root = screen.getByTestId('draft-canvas-panel');
     expect(root.style.getPropertyValue('--dc-editor-font-size')).toBe('23px');
 
@@ -348,6 +350,29 @@ describe('text size and font', () => {
 });
 
 describe('components in Chinese', () => {
+  it('puts the draft type before the original topic and keeps the send bar outside the workspace scroll', async () => {
+    const topic = '为什么越“休息”越累';
+    const script = draftReply('script', '口播正文', `${topic} - 口播稿`);
+    const storyboard = [
+      `\`\`\`draft id="shots" type="shot-list" title="${topic} - 分镜"`,
+      '## S01 · 00:00-00:20',
+      '- 口播：口播正文',
+      '\`\`\`',
+    ].join('\n');
+    const host = new UiFakeHost({ messages: [assistantMessage('a1', `${script}\n\n${storyboard}`)] });
+    render(<DraftCanvasPanel adapter={host} storedLocale="zh-CN" directSendLabel />);
+
+    const scriptTab = await screen.findByRole('button', { name: `口播稿 · ${topic}` });
+    expect(screen.getByRole('button', { name: `分镜 · ${topic}` })).toBeDefined();
+    fireEvent.click(scriptTab);
+    expect(scriptTab.getAttribute('aria-pressed')).toBe('true');
+    expect(editorView().state.doc.toString()).toBe('口播正文');
+    const panel = screen.getByTestId('draft-canvas-panel');
+    const sendBar = screen.getByTestId('staging-bar');
+    expect(sendBar.parentElement).toBe(panel);
+    expect(within(sendBar).getByRole('button', { name: '直接发给 AI' })).toBeDefined();
+  });
+
   it('translates the comment box', async () => {
     const host = new UiFakeHost({
       messages: [assistantMessage('a1', draftReply('d1', 'Line one.\nLine two.\nLine three.'))],
@@ -413,6 +438,8 @@ describe('language toggle', () => {
   it('shows English and Chinese choices and marks the one in use', async () => {
     render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
     await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+    expect(screen.getByTestId('prefs-toggle').getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByTestId('prefs-toggle'));
     const toggle = screen.getByTestId('language-toggle');
     expect(toggle.getAttribute('aria-label')).toBe('Language');
     expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
@@ -423,6 +450,7 @@ describe('language toggle', () => {
     const onLocaleChange = vi.fn();
     render(<DraftCanvasPanel adapter={new UiFakeHost()} onLocaleChange={onLocaleChange} />);
     await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
+    fireEvent.click(screen.getByTestId('prefs-toggle'));
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }));
     expect(onLocaleChange).toHaveBeenLastCalledWith('zh-CN');
@@ -442,6 +470,7 @@ describe('language toggle', () => {
     mockBrowser('zh-CN', ['zh-CN', 'en']);
     render(<DraftCanvasPanel adapter={new UiFakeHost()} />);
     await waitFor(() => expect(screen.getByTestId('empty-state').textContent).toContain('还没有草稿'));
+    fireEvent.click(screen.getByTestId('prefs-toggle'));
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
   });
@@ -451,6 +480,7 @@ describe('language toggle', () => {
     const { unmount } = render(<DraftCanvasPanel adapter={new UiFakeHost()} locale="zh-CN" storedLocale="en" />);
     await waitFor(() => expect(screen.getByTestId('empty-state')).toBeDefined());
     expect(screen.getByTestId('empty-state').textContent).toContain('No drafts yet');
+    fireEvent.click(screen.getByTestId('prefs-toggle'));
     expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
     unmount();
 
@@ -471,6 +501,7 @@ describe('language toggle', () => {
       <DraftCanvasPanel adapter={new UiFakeHost()} openHint={{ en: 'Open it from the + menu.', 'zh-CN': '请从 + 菜单打开。' }} />,
     );
     await waitFor(() => expect(screen.getByTestId('empty-state').textContent).toContain('Open it from the + menu.'));
+    fireEvent.click(screen.getByTestId('prefs-toggle'));
     fireEvent.click(screen.getByRole('button', { name: '中文' }));
     expect(screen.getByTestId('empty-state').textContent).toContain('请从 + 菜单打开。');
   });

@@ -64,6 +64,12 @@ export interface DraftCanvasPanelProps {
    * text per language; the panel shows the one for the language in use.
    */
   openHint?: string | Partial<Record<Locale, string>>;
+  /** Draft to focus when the host opens or retargets this view. */
+  focusDraft?: { id: string };
+  /** Delay before saving a working copy through the host adapter. */
+  saveDebounceMs?: number;
+  /** Show that the send button posts immediately in this host. */
+  directSendLabel?: boolean;
   /**
    * Optional CSS custom properties applied to the panel root, for example `{ '--dc-accent': '#7c3aed' }`.
    * See `theme.ts` / `styles.ts` for the names. The UI package does not read any host theme API.
@@ -84,10 +90,14 @@ export interface DraftCanvasPanelProps {
   onTextStyleChange?: (style: TextStyle) => void;
   /** The visual theme (`blue` | `paper` | `dark`) the user chose earlier; read once, on mount. */
   storedTheme?: string | null;
+  /** Current preset when loaded asynchronously by the host. */
+  theme?: ThemePreset;
   /** Called when the user switches the theme preset in the header, so the host can persist it. */
   onThemeChange?: (theme: ThemePreset) => void;
   /** Whether UI sounds were on last time (`'on'` / `'off'`); read once, on mount. Absent or other means off. */
   storedSound?: string | null;
+  /** Current sound preference when loaded asynchronously by the host. */
+  sound?: boolean;
   /** Called when the user turns UI sounds on or off, so the host can persist it. */
   onSoundChange?: (enabled: boolean) => void;
   /**
@@ -152,6 +162,21 @@ function sameRange(a: SelectionRange | null, b: SelectionRange | null): boolean 
 
 function draftLabel(draft: DraftState): string {
   return draft.title !== undefined && draft.title !== '' ? draft.title : draft.draftId;
+}
+
+function DraftTabLabel({ draft }: { draft: DraftState }): ReactElement {
+  const { t } = useI18n();
+  const isShotList = draft.type === SHOT_LIST_TYPE;
+  const kind = t(isShotList ? 'draft.storyboard' : 'draft.script');
+  const title = draft.title?.replace(/(?:\s+-\s+|\s*·\s*)(口播稿|分镜)\s*$/, '').trim() || draft.draftId;
+
+  return (
+    <>
+      {isShotList ? <IconCards size={12} /> : <IconDocument size={12} />}
+      <span>{kind} · </span>
+      <span className="dc-draft-tab-title" title={title}>{title}</span>
+    </>
+  );
 }
 
 /** Language names are written in their own language so they stay readable in either table. */
@@ -329,14 +354,11 @@ interface DraftBodyProps {
   setView: (patch: Partial<DraftView>) => void;
   selection: SelectionRange | null;
   onSelectionChange: (range: SelectionRange | null) => void;
-  comments: readonly DraftComment[];
   onAddComment: (comment: DraftComment) => void;
-  onRemoveComment: (index: number) => void;
-  onSent: () => void;
   onSoundCue: (cue: SoundCue) => void;
 }
 
-/** Inline Document Meta Strip + Main Surface + Floating Comment Box + Floating Command Island. */
+/** Inline document controls, editor, and floating comment box. */
 function DraftBody({
   controller,
   snapshot,
@@ -346,10 +368,7 @@ function DraftBody({
   setView,
   selection,
   onSelectionChange,
-  comments,
   onAddComment,
-  onRemoveComment,
-  onSent,
   onSoundCue,
 }: DraftBodyProps): ReactElement {
   const { t } = useI18n();
@@ -370,7 +389,8 @@ function DraftBody({
   const statusKey = STATUS_KEY[draft.status];
   const statusLabel = statusKey === null ? null : t(statusKey);
   const working = draft.workingCopy;
-  const isShotList = draft.type === SHOT_LIST_TYPE;
+  const shownType = olderShown ? draft.versions[shownN - 1]?.type : draft.type;
+  const isShotList = shownType === SHOT_LIST_TYPE;
   const showCards = isShotList && !view.source;
 
   const activeText =
@@ -671,28 +691,6 @@ function DraftBody({
       {showSelection && selection !== null ? (
         <FloatingCommentPopover draft={draft} range={selection} mode={snapshot.rewrite} onAdd={addComment} />
       ) : null}
-      {latest !== undefined && draft.review === undefined ? (
-        <StagingBar
-          controller={controller}
-          drafts={snapshot.drafts}
-          selected={draft}
-          showingChanges={view.showChanges}
-          onToggleShowChanges={() => {
-            onSoundCue('switch');
-            setView({ showChanges: !view.showChanges, compare: null });
-          }}
-          comments={comments}
-          onRemoveComment={(idx) => {
-            onSoundCue('tap');
-            onRemoveComment(idx);
-          }}
-          onSent={() => {
-            onSoundCue('send');
-            onSent();
-          }}
-          onSoundCue={onSoundCue}
-        />
-      ) : null}
     </>
   );
 }
@@ -707,6 +705,9 @@ export function DraftCanvasPanel({
   adapter,
   active,
   openHint: openHintProp,
+  focusDraft,
+  saveDebounceMs,
+  directSendLabel,
   cssVariables,
   locale,
   storedLocale,
@@ -714,8 +715,10 @@ export function DraftCanvasPanel({
   storedTextStyle,
   onTextStyleChange,
   storedTheme,
+  theme,
   onThemeChange,
   storedSound,
+  sound,
   onSoundChange,
   liveUpdates,
   refreshIntervalMs,
@@ -723,7 +726,7 @@ export function DraftCanvasPanel({
   onDismissedBannersChange,
   diagnostics,
 }: DraftCanvasPanelProps): ReactElement {
-  const { controller, snapshot } = useDraftSession(adapter, active, refreshIntervalMs);
+  const { controller, snapshot } = useDraftSession(adapter, active, refreshIntervalMs, saveDebounceMs);
   const [dismissedBanners, setDismissedBanners] = useState(() => parseDismissedBanners(storedDismissedBanners));
   const dismissBanner = useCallback(
     (banner: DismissibleBanner) => {
@@ -736,11 +739,18 @@ export function DraftCanvasPanel({
     },
     [onDismissedBannersChange],
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(focusDraft?.id ?? null);
   const [views, setViews] = useState<Record<string, DraftView>>({});
   const [selection, setSelection] = useState<SelectionRange | null>(null);
+  useEffect(() => {
+    if (focusDraft !== undefined) {
+      setSelectedId(focusDraft.id);
+      setSelection(null);
+    }
+  }, [focusDraft]);
   const [comments, setComments] = useState<DraftComment[]>([]);
-  const [soundEnabled, setSoundEnabled] = useState(() => storedSound === 'on');
+  const [chosenSound, setChosenSound] = useState(() => storedSound === 'on');
+  const soundEnabled = sound ?? chosenSound;
   const [prefsOpen, setPrefsOpen] = useState(false);
 
   const headerRef = useRef<HTMLElement | null>(null);
@@ -796,7 +806,8 @@ export function DraftCanvasPanel({
   );
 
   const [chosenTheme, setChosenTheme] = useState<ThemePreset | null>(() => parseThemePreset(storedTheme));
-  const activeTheme: ThemePreset = chosenTheme ?? inferThemeFromHostVariables(cssVariables);
+  const preferredTheme = theme ?? chosenTheme;
+  const activeTheme: ThemePreset = preferredTheme ?? inferThemeFromHostVariables(cssVariables);
   const chooseTheme = useCallback(
     (next: ThemePreset) => {
       setChosenTheme(next);
@@ -820,8 +831,8 @@ export function DraftCanvasPanel({
 
   const rootStyle = useMemo<CSSProperties>(() => {
     const themeVars =
-      chosenTheme !== null
-        ? THEME_VARIABLES[chosenTheme]
+      preferredTheme !== null
+        ? THEME_VARIABLES[preferredTheme]
         : { ...THEME_VARIABLES[activeTheme], ...(cssVariables ?? {}) };
     return {
       ...styles.root,
@@ -829,7 +840,7 @@ export function DraftCanvasPanel({
       ...(textStyleVariables(textStyle) as CSSProperties),
       ...(active === false ? styles.hidden : {}),
     };
-  }, [chosenTheme, activeTheme, cssVariables, active, textStyle]);
+  }, [preferredTheme, activeTheme, cssVariables, active, textStyle]);
 
   const onSelectionChange = useCallback((range: SelectionRange | null) => {
     setSelection((current) => (sameRange(current, range) ? current : range));
@@ -849,7 +860,7 @@ export function DraftCanvasPanel({
         data-testid="sound-toggle"
         onClick={() => {
           const next = !soundEnabled;
-          setSoundEnabled(next);
+            setChosenSound(next);
           onSoundChange?.(next);
           if (next) playUiSound('switch', true);
         }}
@@ -1026,9 +1037,8 @@ export function DraftCanvasPanel({
               setSelectedId(d.draftId);
             }}
           >
-            {d.type === SHOT_LIST_TYPE ? <IconCards size={12} /> : <IconDocument size={12} />}
-            <span>{draftLabel(d)}</span>
-            {d.preview !== undefined && snapshot.active ? ' ⋯' : ''}
+            <DraftTabLabel draft={d} />
+            {d.preview !== undefined && snapshot.active ? <span>⋯</span> : null}
             {d.status === 'dirty' || d.status === 'staged-stale' ? (
               <span
                 aria-hidden="true"
@@ -1039,9 +1049,8 @@ export function DraftCanvasPanel({
         ))}
       </div>
     ) : selected !== undefined ? (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 13 }}>
-        {selected.type === SHOT_LIST_TYPE ? <IconCards size={13} /> : <IconDocument size={13} />}
-        <span>{draftLabel(selected)}</span>
+      <div className="dc-draft-heading">
+        <DraftTabLabel draft={selected} />
       </div>
     ) : null;
 
@@ -1114,14 +1123,34 @@ export function DraftCanvasPanel({
               setView={setView}
               selection={selection}
               onSelectionChange={onSelectionChange}
-              comments={comments}
               onAddComment={addComment}
-              onRemoveComment={removeComment}
-              onSent={clearComments}
               onSoundCue={emitSound}
             />
           )}
         </div>
+        {selected !== undefined && selected.versions.length > 0 && selected.review === undefined ? (
+          <StagingBar
+            controller={controller}
+            drafts={drafts}
+            selected={selected}
+            showingChanges={view.showChanges}
+            onToggleShowChanges={() => {
+              emitSound('switch');
+              setView({ showChanges: !view.showChanges, compare: null });
+            }}
+            comments={comments}
+            onRemoveComment={(idx) => {
+              emitSound('tap');
+              removeComment(idx);
+            }}
+            onSent={() => {
+              emitSound('send');
+              clearComments();
+            }}
+            onSoundCue={emitSound}
+            directSendLabel={directSendLabel}
+          />
+        ) : null}
       </div>
     </I18nContext.Provider>
   );

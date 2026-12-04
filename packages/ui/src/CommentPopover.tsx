@@ -143,7 +143,7 @@ function selectionRect(scroller: HTMLElement, card: HTMLElement): DOMRect | null
 /**
  * `CommentPopover` floating over the document, just above or below the selected text, so opening it never
  * moves anything in the panel. It goes on the side with more room inside the visible part of the scroll
- * area (above the sticky send dock) and is clamped into that area. While the user drags a selection it is
+ * area above the send bar and is clamped into that area. While the user drags a selection it is
  * hidden, so it never covers the text being selected; it stays mounted, so a half-written comment survives.
  * Must render inside `.dc-scroll`.
  */
@@ -168,9 +168,8 @@ export function FloatingCommentPopover(props: CommentPopoverProps): ReactElement
     const dx = -box.left - parent.clientLeft + (parent === scroller ? scroller.scrollLeft : 0);
     const fresh = selectionRect(scroller, el);
     if (fresh !== null) anchor.current = { top: fresh.top + dy, bottom: fresh.bottom + dy };
-    const dock = scroller.querySelector<HTMLElement>('.dc-dock-wrap');
     const viewTop = view.top + EDGE;
-    const viewBottom = view.bottom - (dock?.getBoundingClientRect().height ?? 0) - EDGE;
+    const viewBottom = view.bottom - EDGE;
     const height = el.offsetHeight > 0 ? el.offsetHeight : FALLBACK_HEIGHT;
     const width = Math.max(0, Math.min(MAX_WIDTH, scroller.clientWidth - 2 * SIDE_PADDING));
     const left = view.left + (scroller.clientWidth - width) / 2 + dx;

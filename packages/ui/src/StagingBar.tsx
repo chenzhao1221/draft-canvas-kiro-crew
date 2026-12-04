@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import type { DraftComment, DraftSendResult, DraftSessionController, DraftState, NoticeLevel } from '@draft-canvas/core';
 import { useI18n } from './i18n';
 import {
@@ -75,6 +75,7 @@ export interface StagingBarProps {
   onSent: () => void;
   /** Optional sound feedback hook provided by the panel. */
   onSoundCue?: (cue: SoundCue) => void;
+  directSendLabel?: boolean;
 }
 
 /**
@@ -91,6 +92,7 @@ export function StagingBar({
   onRemoveComment,
   onSent,
   onSoundCue,
+  directSendLabel,
 }: StagingBarProps): ReactElement {
   const { t, msg } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -146,8 +148,26 @@ export function StagingBar({
     e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
   };
 
+  const dock = useRef<HTMLDivElement | null>(null);
+  const sendRef = useRef(onSend);
+  sendRef.current = onSend;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
+      if (!(event.target instanceof Element) || event.target.closest('textarea, input, select') !== null) return;
+      const panel = dock.current?.closest('.dc-root');
+      if (!panel?.contains(event.target)) return;
+      event.preventDefault();
+      sendRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const editedDrafts = drafts.filter((draft) => UNSENT.has(draft.status));
+  const pendingCount = comments.length + editedDrafts.length;
+
   return (
-    <div className="dc-dock-wrap" data-testid="staging-bar">
+    <div className="dc-dock-wrap" data-testid="staging-bar" ref={dock}>
       {selected.changelogError !== undefined ? (
         <div className="dc-banner" style={bannerStyle('warning')} role="alert">
           {msg(selected.changelogError.message)}
@@ -161,6 +181,11 @@ export function StagingBar({
       {waiting ? (
         <div className="dc-banner" style={bannerStyle('info')} role="status">
           {t('rewrite.waiting')}
+        </div>
+      ) : null}
+      {directSendLabel && editedDrafts.length > 0 ? (
+        <div style={styles.muted}>
+          {t('send.edits', { titles: editedDrafts.map((draft) => labelOf(draft.draftId)).join(', ') })}
         </div>
       ) : null}
 
@@ -272,6 +297,9 @@ export function StagingBar({
             </button>
           </>
         ) : null}
+        {pendingCount === 0 && !busy ? (
+          <span style={styles.label} data-testid="send-nothing">{t('send.nothing')}</span>
+        ) : null}
         <button
           type="button"
           className="dc-send-btn"
@@ -279,9 +307,11 @@ export function StagingBar({
           onClick={onSend}
           onPointerMove={onSpotlightMove}
           data-testid="send-button"
+          title={t('send.shortcut')}
         >
           <IconSend size={13} />
-          {t('send.button')}
+          {t(directSendLabel ? 'send.direct' : 'send.button')}
+          {pendingCount > 0 ? <span aria-hidden="true" data-testid="send-count">· {pendingCount}</span> : null}
         </button>
       </div>
 

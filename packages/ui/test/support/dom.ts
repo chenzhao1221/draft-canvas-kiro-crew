@@ -34,6 +34,11 @@ export function replaceText(view: EditorView, text: string): void {
 }
 
 /** Marks 0-based UTF-16 offsets as selected; the panel converts them to code points. */
+/**
+ * Selects a range the way a user does: the transaction moves the selection, then the gesture ends
+ * with a `mouseup`. The panel opens the comment box on that end, not on every selection change.
+ */
 export function selectRange(view: EditorView, from: number, to: number): void {
   view.dispatch({ selection: { anchor: from, head: to } });
+  view.contentDOM.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 }

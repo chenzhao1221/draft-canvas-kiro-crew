@@ -112,6 +112,8 @@ const en = {
   'empty.skill':
     'With the Draft Canvas skill installed, the agent puts the text in a draft block and it shows up here to edit. Your edits go back to the agent with your next message.',
   'panel.starting': 'Starting Draft Canvas…',
+  'draft.script': 'Script',
+  'draft.storyboard': 'Storyboard',
   'draft.waitingFinish': 'Waiting for the agent to finish the draft…',
 
   // Version pager and compare
@@ -172,6 +174,10 @@ const en = {
   'comment.hint': 'Sent together with your edits',
   'comment.remove': 'Remove comment',
   'send.button': 'Send to the agent',
+  'send.direct': 'Send directly to the agent',
+  'send.edits': 'Edits to send for {titles}',
+  'send.nothing': 'No changes',
+  'send.shortcut': 'Ctrl+Enter',
   'send.failed': 'Could not send.',
 
   // Review
@@ -311,6 +317,8 @@ const zhCN: Record<MessageKey, string> = {
   'empty.skill':
     '安装 Draft Canvas 技能后，智能体会把文字放进草稿块，并显示在这里供你编辑。你的修改会随你的下一条消息一起回到智能体。',
   'panel.starting': '正在启动 Draft Canvas…',
+  'draft.script': '口播稿',
+  'draft.storyboard': '分镜',
   'draft.waitingFinish': '正在等待智能体写完草稿…',
 
   'version.prev': '上一个版本',
@@ -366,6 +374,10 @@ const zhCN: Record<MessageKey, string> = {
   'comment.hint': '将在发送时与修改内容一并提交',
   'comment.remove': '删除这条意见',
   'send.button': '发给 AI',
+  'send.direct': '直接发给 AI',
+  'send.edits': '将发送 {titles} 的修改',
+  'send.nothing': '没有改动',
+  'send.shortcut': 'Ctrl+Enter',
   'send.failed': '发送失败。',
 
   'review.agentVersion': '智能体的版本',
