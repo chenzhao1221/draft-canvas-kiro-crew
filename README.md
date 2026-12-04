@@ -2,7 +2,7 @@
 
 **Edit AI drafts in the chat sidebar.** Draft Canvas lets you revise the agent’s text directly, send your changes back, and compare versions to see what changed.
 
-The Kiroween 2026 entry runs as a Kiro Crew app and as a DeepSeek Harness Desktop plugin on Windows. Both use the same editor and [adapter interface](docs/ADAPTER_INTERFACE.md). The DSH build is a preview pinned to the desktop runtime shown in the install guide.
+The Kiroween 2026 entry runs as a Kiro Crew app and as a DeepSeek Harness Desktop plugin on Windows. Both use the same editor and [adapter interface](docs/ADAPTER_INTERFACE.md). The DSH build is a preview that supports DSH / DeepSeek Harness 0.2.2 and newer; it does not pin a runtime version.
 
 [Download the storyboard builds](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026-storyboard) · [Install and test](docs/KIROWEEN-TEST.md) · [Build for Crew](#install-into-kiro-crew) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
 
@@ -72,15 +72,27 @@ If the update changed the app's permissions, Crew asks you to approve them on th
 
 ## DeepSeek Harness (preview)
 
-For the Windows desktop build, follow the [desktop installation and test instructions](docs/KIROWEEN-TEST.md#deepseek-harness-desktop-preview). The overlay instructions below are for DSH Web.
+Requires **DSH / DeepSeek Harness 0.2.2 or newer**. The host package (`packages/hosts/dsh`, npm name `@draft-canvas/host-dsh`) does not pin a runtime version: below 0.2.2 the installer warns and carries on, and the plugin is not refused because the runtime is not an exact release candidate.
 
-The DeepSeek Harness Web host (`packages/hosts/dsh`, npm name `@draft-canvas/host-dsh`) is a preview. It is pinned to DSH `0.2.2-rc.5`. The reload test ran on a DSH 0.2.2-rc.5 device and passed. Its status, API facts, device results and remaining open items are in [`docs/hosts/dsh.md`](docs/hosts/dsh.md).
+The reload test ran on a DSH 0.2.2-rc.5 device and passed. Its status, API facts, device results and remaining open items are in [`docs/hosts/dsh.md`](docs/hosts/dsh.md).
 
-**Fidelity: persisted (DSH 0.2.2-rc.5).** A changelog sent from the panel, either sent directly or staged into the message box and then sent, is saved in your message in the chat history. After a reload the chat shows it again, and the panel keeps its "Sent" status. Clearing the browser's local storage removes that panel status, but the fence stays in the chat. The model's reply to an edit was not tested, because no model key was available.
+**Fidelity: persisted (tested on DSH 0.2.2-rc.5).** A changelog sent from the panel, either sent directly or staged into the message box and then sent, is saved in your message in the chat history. After a reload the chat shows it again, and the panel keeps its "Sent" status. Clearing the browser's local storage removes that panel status, but the fence stays in the chat. The model's reply to an edit was not tested, because no model key was available.
 
-### Install by overlay
+### Install the Desktop build (agent-runnable)
 
-DSH's `dsh plugin add` needs pnpm, so install through a `--patch` overlay that names the compiled entry file:
+Download the tarball from the [0.1.3 release](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/dsh-0.1.3), or let the script download it. From a checkout of this branch:
+
+```bash
+git clone --depth 1 --branch dsh-0.1.3 https://github.com/chenzhao1221/draft-canvas-kiro-crew.git draft-canvas
+cd draft-canvas
+node scripts/install-dsh.mjs --tgz https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/download/dsh-0.1.3/draft-canvas-dsh-0.1.3-desktop.tgz
+```
+
+The script finds the Desktop's bundled `dsh.cmd` itself (it does not hard-code a drive letter), reads its runtime version, warns if it is below 0.2.2 **and continues**, refuses while DeepSeek Harness is running, installs with `dsh plugin --profile desktop add <tgz> --offline`, and installs the `draft-fence` skill. It does not ask anyone to write an overlay or to type an absolute path. Reopen DeepSeek Harness afterwards and click **Draft Canvas** in the Session header. No npm package is published for this host.
+
+### Install the Web build by overlay
+
+The overlay route is only for DSH Web, where `dsh plugin` may forward to pnpm and the local runtime has no Desktop profile:
 
 1. Build the folder and check it: `node scripts/package-dsh.mjs`, then `node scripts/check-dsh-bundle.mjs`. This writes `dist/dsh-plugin/`.
 2. Create an overlay file whose row names the absolute path of the compiled entry file `dist\dsh-plugin\lib\index.js`, for example `- insert: [{ id: draft-canvas, name: 'C:\path\to\app\dist\dsh-plugin\lib\index.js' }]`. A row that names the folder fails with `ERR_UNSUPPORTED_DIR_IMPORT`.
@@ -94,7 +106,7 @@ On DSH, the Draft Canvas tab opens from the Session header button or from the ri
 
 ### Install the skill
 
-`node scripts/install-dsh-skill.mjs` shows where the skill would go, and `node scripts/install-dsh-skill.mjs --write` copies it to `<DSH_HOME or ~/.dsh>/skills/draft-fence/SKILL.md`. Without the skill the panel still works, but the agent may not use the draft format unless you ask.
+`scripts/install-dsh.mjs` installs it. Manually, `node scripts/install-dsh-skill.mjs` shows where each skill would go, and `node scripts/install-dsh-skill.mjs --write` copies every bundle under `packages/hosts/dsh/skill` (today: `draft-fence`) to `<DSH_HOME or ~/.dsh>/skills/<name>/SKILL.md`. Without the skill the panel still works, but the agent may not use the draft format unless you ask.
 
 ## Limits and unverified items
 

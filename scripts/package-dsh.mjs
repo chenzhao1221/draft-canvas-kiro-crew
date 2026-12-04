@@ -13,13 +13,13 @@
  * They stay `require(...)` calls in the Client face and must never be bundled (REQ-12.2, REQ-12.3).
  * `scripts/package-crew.mjs` and the Crew output are not touched (REQ-12.5).
  *
- * `--desktop` is an explicit second route for the official DeepSeek Harness Desktop for Windows, which bundles
- * DSH 0.2.2-rc.3 (its Web client platform matches the rc.5 Web runtime for every API this host uses). It builds
- * the same sources, keeps `dsh.client.platform` at `web`, pins `engines.dsh` to 0.2.2-rc.3 in the packaged
- * manifest, and reports 0.2.2-rc.3 as the host version. It writes only:
- *   dist/dsh-plugin-desktop-0.2.2-rc.3/                       package.json, lib/, cordis.patch.yml, skill/
- *   dist/draft-canvas-dsh-<version>-desktop-0.2.2-rc.3.tgz    `npm pack` of that folder
- *   dist/dsh-bundle-desktop-0.2.2-rc.3.metafile.json
+ * `--desktop` is an explicit second route for the official DeepSeek Harness Desktop for Windows. It builds
+ * the same sources, keeps `dsh.client.platform` at `web`, and does **not** pin `engines.dsh`: the host is
+ * documented as supporting DSH 0.2.2 and newer, so the same artifact installs on any runtime at or above
+ * that line. It writes only:
+ *   dist/dsh-plugin-desktop/                     package.json, lib/, cordis.patch.yml, skill/
+ *   dist/draft-canvas-dsh-<version>-desktop.tgz  `npm pack` of that folder
+ *   dist/dsh-bundle-desktop.metafile.json
  * and leaves `packages/hosts/dsh/lib/`, `dist/dsh-plugin/` and the Web tarball alone.
  */
 import { build } from 'esbuild';
@@ -29,8 +29,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { copyBundleLicenses } from './bundle-licenses.mjs';
 
-/** The DSH runtime bundled with the installed official Desktop (`resources/runtime/primary-runtime/runtime.json`). */
-const DESKTOP_DSH_VERSION = '0.2.2-rc.3';
+/** The DSH version the host is written against and documents as its minimum. This is not an `engines` pin. */
+const MIN_DSH_VERSION = '0.2.2';
 
 const args = process.argv.slice(2);
 const unknownArgs = args.filter((arg) => arg !== '--desktop');
@@ -43,11 +43,11 @@ const DESKTOP = args.includes('--desktop');
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HOST_PACKAGE = join(ROOT, 'packages', 'hosts', 'dsh');
 const DIST_DIR = join(ROOT, 'dist');
-const PLUGIN_DIR = join(DIST_DIR, DESKTOP ? `dsh-plugin-desktop-${DESKTOP_DSH_VERSION}` : 'dsh-plugin');
+const PLUGIN_DIR = join(DIST_DIR, DESKTOP ? 'dsh-plugin-desktop' : 'dsh-plugin');
 // The Desktop route builds straight into its own plugin folder, so it never writes `packages/hosts/dsh/lib/`.
 const LIB_DIR = DESKTOP ? join(PLUGIN_DIR, 'lib') : join(HOST_PACKAGE, 'lib');
-const METAFILE = join(DIST_DIR, DESKTOP ? `dsh-bundle-desktop-${DESKTOP_DSH_VERSION}.metafile.json` : 'dsh-bundle.metafile.json');
-const tarballName = (version) => (DESKTOP ? `draft-canvas-dsh-${version}-desktop-${DESKTOP_DSH_VERSION}.tgz` : `draft-canvas-dsh-${version}.tgz`);
+const METAFILE = join(DIST_DIR, DESKTOP ? 'dsh-bundle-desktop.metafile.json' : 'dsh-bundle.metafile.json');
+const tarballName = (version) => (DESKTOP ? `draft-canvas-dsh-${version}-desktop.tgz` : `draft-canvas-dsh-${version}.tgz`);
 
 /** DSH's platform module table for the Client face; the only `require` specifiers allowed in the output. */
 const PLATFORM_MODULES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'];
@@ -71,7 +71,6 @@ const KEPT_FIELDS = [
   'exports',
   'files',
   'dsh',
-  'engines',
   'peerDependencies',
 ];
 
@@ -193,10 +192,8 @@ async function main() {
   const manifestPath = join(HOST_PACKAGE, 'package.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
-  // The DSH version this artifact is pinned to: the source manifest for Web, the bundled runtime for Desktop.
-  const enginesDsh = DESKTOP ? DESKTOP_DSH_VERSION : manifest.engines?.dsh;
-  if (typeof enginesDsh !== 'string' || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(enginesDsh)) {
-    fail(`engines.dsh must be an exact version, got ${JSON.stringify(enginesDsh)}`);
+  if (manifest.engines?.dsh !== undefined) {
+    fail('packages/hosts/dsh/package.json must not pin engines.dsh; the host supports DSH 0.2.2 and newer');
   }
 
   if (DESKTOP) removeInside(DIST_DIR, PLUGIN_DIR);
@@ -235,7 +232,7 @@ async function main() {
       '@draft-canvas/core': join(ROOT, 'packages', 'core', 'src', 'index.ts'),
       '@draft-canvas/ui': join(ROOT, 'packages', 'ui', 'src', 'index.ts'),
     },
-    define: { 'process.env.NODE_ENV': '"production"', __DSH_HOST_VERSION__: JSON.stringify(enginesDsh) },
+    define: { 'process.env.NODE_ENV': '"production"', __DSH_HOST_VERSION__: JSON.stringify(MIN_DSH_VERSION) },
     banner: { js: WRAPPER_HEAD },
     footer: { js: WRAPPER_TAIL },
     logLevel: 'warning',
@@ -295,7 +292,7 @@ async function main() {
   for (const field of KEPT_FIELDS) {
     if (manifest[field] !== undefined) packaged[field] = manifest[field];
   }
-  packaged.engines = { ...manifest.engines, dsh: enginesDsh };
+  delete packaged.engines;
   if (Array.isArray(packaged.files)) {
     packaged.files = [...packaged.files, 'NOTICE', 'THIRD_PARTY_LICENSES.txt'];
   }
@@ -314,7 +311,7 @@ async function main() {
     bytes: statSync(file).size,
   }));
 
-  console.log('packaged plugin:', relative(ROOT, PLUGIN_DIR), DESKTOP ? `(Desktop route, engines.dsh ${enginesDsh})` : `(engines.dsh ${enginesDsh})`);
+  console.log('packaged plugin:', relative(ROOT, PLUGIN_DIR), DESKTOP ? `(Desktop route, DSH ${MIN_DSH_VERSION}+)` : `(DSH ${MIN_DSH_VERSION}+)`);
   for (const file of files) console.log(`  ${file.path}  ${bytesLabel(file.bytes)}`);
   console.log(`plugin folder: ${bytesLabel(files.reduce((sum, file) => sum + file.bytes, 0))}, ${files.length} files`);
   console.log(tarball === undefined ? 'tarball: not created (npm pack failed)' : `tarball: ${relative(ROOT, tarball)} (${bytesLabel(statSync(tarball).size)})`);

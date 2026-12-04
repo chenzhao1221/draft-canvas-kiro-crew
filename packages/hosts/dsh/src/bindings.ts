@@ -39,6 +39,6 @@ export interface DshBindings {
   };
   /** `ctx.sidebarRight.openTabIn`. */
   openPanel?(): void;
-  /** '0.2.2-rc.5', the constant of the pinned build. */
+  /** The minimum DSH version the host is written against (`0.2.2`), not a runtime pin. */
   readonly hostVersion?: string;
 }

@@ -3,13 +3,12 @@
  * T-52: self-check of the packaged DSH plugin (`npm run package:dsh` writes it).
  *
  * Reads dist/dsh-plugin/lib/client.js and dist/dsh-plugin/package.json and asserts:
- * (`--desktop` checks dist/dsh-plugin-desktop-0.2.2-rc.3/ instead, written by `npm run package:dsh:desktop`, and expects
- * engines.dsh 0.2.2-rc.3; Web expects the exact pin in packages/hosts/dsh/package.json.)
+ * (`--desktop` checks dist/dsh-plugin-desktop/ instead, written by `npm run package:dsh:desktop`.)
  *   - the first line is the DSH lazy-CommonJS wrapper head and the file ends with the closing text (REQ-12.1);
  *   - every require("...") is one of the four platform specifiers (REQ-12.2);
  *   - the manifest keeps and drops the fields of REQ-12.4 and its file targets exist;
- *   - engines.dsh is the exact version this artifact is for, and the tab face built by `apply` reports that version
- *     as the DSH host version (so a Desktop build never reports rc.5);
+ *   - `engines.dsh` is absent: the host supports DSH 0.2.2 and newer and must not pin a runtime;
+ *   - the tab face built by `apply` reports 0.2.2 as the minimum DSH version it was written against;
  *   - evaluating the script once in a `vm` sandbox with a fake window.__ModuleLoader__ and a fake `require`
  *     registers id `@draft-canvas/host-dsh` and exports `apply` and `inject`.
  *
@@ -21,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-/** The DSH runtime bundled with the installed official Desktop (`resources/runtime/primary-runtime/runtime.json`). */
-const DESKTOP_DSH_VERSION = '0.2.2-rc.3';
+/** The DSH version the host is written against and documents as its minimum. */
+const MIN_DSH_VERSION = '0.2.2';
 
 const args = process.argv.slice(2);
 if (args.some((arg) => arg !== '--desktop')) {
@@ -30,13 +29,9 @@ if (args.some((arg) => arg !== '--desktop')) {
   process.exit(1);
 }
 const DESKTOP = args.includes('--desktop');
-const PLUGIN_DIR_NAME = DESKTOP ? `dsh-plugin-desktop-${DESKTOP_DSH_VERSION}` : 'dsh-plugin';
+const PLUGIN_DIR_NAME = DESKTOP ? 'dsh-plugin-desktop' : 'dsh-plugin';
 const PLUGIN_DIR = join(ROOT, 'dist', PLUGIN_DIR_NAME);
 const PACKAGE_COMMAND = DESKTOP ? 'npm run package:dsh:desktop' : 'npm run package:dsh';
-/** The exact `engines.dsh` this artifact must carry. */
-const EXPECTED_ENGINE = DESKTOP
-  ? DESKTOP_DSH_VERSION
-  : JSON.parse(readFileSync(join(ROOT, 'packages', 'hosts', 'dsh', 'package.json'), 'utf8')).engines?.dsh;
 const CLIENT_FILE = join(PLUGIN_DIR, 'lib', 'client.js');
 const MANIFEST_FILE = join(PLUGIN_DIR, 'package.json');
 
@@ -47,7 +42,7 @@ const WRAPPER_HEAD =
   'window.__ModuleLoader__.load({id:`@draft-canvas/host-dsh`,factory:require=>{var module={exports:{}};var exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});';
 const WRAPPER_TAIL = 'return module.exports}});';
 
-const KEPT_FIELDS = ['name', 'version', 'type', 'main', 'exports', 'files', 'dsh', 'engines', 'peerDependencies'];
+const KEPT_FIELDS = ['name', 'version', 'type', 'main', 'exports', 'files', 'dsh', 'peerDependencies'];
 const DROPPED_FIELDS = ['private', 'dependencies', 'devDependencies', 'scripts'];
 
 const problems = [];
@@ -95,11 +90,8 @@ function checkManifest() {
     if (manifest[field] !== undefined) problem(`package.json still has the field "${field}"`);
   }
   if (manifest.name !== PLUGIN_ID) problem(`package.json name is ${JSON.stringify(manifest.name)}, expected ${PLUGIN_ID}`);
-  if (typeof manifest.engines?.dsh !== 'string' || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(manifest.engines.dsh)) {
-    problem(`engines.dsh must be an exact version, got ${JSON.stringify(manifest.engines?.dsh)}`);
-  }
-  if (manifest.engines?.dsh !== EXPECTED_ENGINE) {
-    problem(`engines.dsh is ${JSON.stringify(manifest.engines?.dsh)}, expected exactly ${JSON.stringify(EXPECTED_ENGINE)}`);
+  if (manifest.engines?.dsh !== undefined) {
+    problem(`engines.dsh must be absent, got ${JSON.stringify(manifest.engines.dsh)}; the host supports DSH ${MIN_DSH_VERSION} and newer`);
   }
   if (manifest.dsh?.client?.platform !== 'web') problem('dsh.client.platform must be "web"');
   if (!Array.isArray(manifest.dsh?.client?.inject) || manifest.dsh.client.inject.length === 0) {
@@ -136,9 +128,8 @@ function checkText(code) {
     problem(`lib/client.js requires something outside the platform table: ${outside.map((s) => s ?? '(non-literal)').join(', ')}`);
   }
 
-  const versions = [...new Set(code.match(/0\.2\.2-rc\.\d+/g) ?? [])];
-  const otherVersions = versions.filter((version) => version !== EXPECTED_ENGINE);
-  if (otherVersions.length > 0) problem(`lib/client.js mentions another DSH version: ${otherVersions.join(', ')} (expected only ${EXPECTED_ENGINE})`);
+  const pinned = [...new Set(code.match(/0\.2\.2-rc\.\d+/g) ?? [])];
+  if (pinned.length > 0) problem(`lib/client.js mentions a pinned DSH version: ${pinned.join(', ')}; it must not pin a runtime`);
 }
 
 function checkEvaluation(code) {
@@ -216,8 +207,8 @@ function checkHostVersion(exported) {
     problem(`running apply() against a fake context threw: ${error instanceof Error ? error.message : String(error)}`);
     return;
   }
-  if (face?.hostVersion !== EXPECTED_ENGINE) {
-    problem(`the tab face reports DSH host version ${JSON.stringify(face?.hostVersion)}, expected ${JSON.stringify(EXPECTED_ENGINE)}`);
+  if (face?.hostVersion !== MIN_DSH_VERSION) {
+    problem(`the tab face reports DSH host version ${JSON.stringify(face?.hostVersion)}, expected the minimum ${JSON.stringify(MIN_DSH_VERSION)}`);
   }
 }
 
@@ -235,7 +226,7 @@ function main() {
     for (const message of problems) console.error(`check-dsh-bundle: ${message}`);
     process.exit(1);
   }
-  console.log(`check-dsh-bundle: ok${DESKTOP ? ' (Desktop route)' : ''}. engines.dsh ${EXPECTED_ENGINE}; id ${evaluated?.id}; exports ${evaluated?.exportsList.join(', ')}; required at load: ${evaluated?.required.join(', ') || '(none)'}`);
+  console.log(`check-dsh-bundle: ok${DESKTOP ? ' (Desktop route)' : ''}. no engines.dsh pin; minimum DSH ${MIN_DSH_VERSION}; id ${evaluated?.id}; exports ${evaluated?.exportsList.join(', ')}; required at load: ${evaluated?.required.join(', ') || '(none)'}`);
 }
 
 main();

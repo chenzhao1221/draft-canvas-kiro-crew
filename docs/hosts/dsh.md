@@ -1,10 +1,26 @@
 # Draft Canvas on DeepSeek Harness Web (dsh)
 
-Status: developer preview. The host package is `packages/hosts/dsh` (npm name `@draft-canvas/host-dsh`), pinned to DSH `engines.dsh` `0.2.2-rc.5`.
+Status: developer preview. The host package is `packages/hosts/dsh` (npm name `@draft-canvas/host-dsh`), version 0.1.3. It supports DSH / DeepSeek Harness **0.2.2 and newer** and does **not** pin `engines.dsh`; the device tests below ran on 0.2.2-rc.5.
 
 **Fidelity: persisted.** On DSH 0.2.2-rc.5, a changelog sent from the panel is stored in the persisted user message, and the chat shows it again after a reload. The result and its limits are in section 5. The model's reply to an edit was not run, because no model key was available.
 
-## 1. Install by overlay
+## 1. Install on Desktop (recommended)
+
+Requires DSH / DeepSeek Harness 0.2.2 or newer. The installer reads the runtime version, warns below 0.2.2 **and continues**, and never refuses a package because the runtime is not an exact release candidate.
+
+1. Download `draft-canvas-dsh-0.1.3-desktop.tgz` from the [0.1.3 release](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/dsh-0.1.3), or pass its URL to the script.
+2. Quit DeepSeek Harness completely, then run:
+
+   ```powershell
+   node scripts/install-dsh.mjs --tgz https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/download/dsh-0.1.3/draft-canvas-dsh-0.1.3-desktop.tgz
+   ```
+
+   The script finds the Desktop's `dsh.cmd` (environment override, common install roots, then fixed drives; no drive letter is hard-coded), checks that the app is closed, runs `dsh plugin --profile desktop add <tgz> --offline`, and installs every skill under `packages/hosts/dsh/skill` (today: `draft-fence`). It does not write an overlay and does not ask for an absolute `dsh.cmd` path.
+3. Reopen the app and open a Session; click **Draft Canvas** in the Session header.
+
+No npm package is published for this host. If `plugin add` ever rejects the package's `engines.dsh`, the installer rebuilds the tarball with the detected runtime version and retries once; the shipped package has no such pin, so this is a fallback only.
+
+## 1.1 Install the Web build by overlay
 
 DSH is not installed through `dsh plugin add` on the development machine, because `dsh plugin` forwards to pnpm and pnpm is not installed. The local install uses a `--patch` overlay that names the compiled entry file.
 
@@ -41,37 +57,35 @@ DSH is not installed through `dsh plugin add` on the development machine, becaus
 
    The skill is written to `<DSH_HOME or ~/.dsh>\skills\draft-fence\SKILL.md`.
 
-## 1.1 Desktop build for 0.2.2-rc.3
+## 1.2 Build the Desktop artifact
 
-The installed official DeepSeek Harness Desktop for Windows bundles DSH 0.2.2-rc.3 (`resources/runtime/primary-runtime/runtime.json`). It runs the Web client platform in Electron, so `dsh.client.platform` stays `web`. A plugin's `engines.dsh` is an exact pin, so the Desktop needs its own artifact. The Web build and its outputs are unchanged.
+The Desktop runs the Web client platform in Electron, so `dsh.client.platform` stays `web`. The artifact does not carry `engines.dsh`: DSH's preflight (`evaluatePluginCompatibility`) only gates a plugin when it declares `engines.dsh` or `@deepseek-ai/dsh*` peer dependencies, so this host installs on any DSH at or above the supported 0.2.2 line.
 
 ```powershell
 npm run package:dsh:desktop     # node scripts/package-dsh.mjs --desktop
 npm run check:dsh:desktop       # node scripts/check-dsh-bundle.mjs --desktop
 ```
 
-Output (separate from the Web files): `dist/dsh-plugin-desktop-0.2.2-rc.3/` and `dist/draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz`. Both come from the same sources. The packaged manifest has `engines.dsh` `0.2.2-rc.3`, and the panel reports that version as the DSH host version.
+Output (separate from the Web files): `dist/dsh-plugin-desktop/` and `dist/draft-canvas-dsh-0.1.3-desktop.tgz`. Both come from the same sources. The packaged manifest has no `engines.dsh`; the panel reports `0.2.2` as the minimum DSH version it was written against.
 
 Compatibility with rc.5 was checked by reading the installed files only: the Client packages this host uses (`dsh-api-session-controller`, `dsh-client-ui-sidebar-right`, `dsh-client-ui-conversation`, `dsh-client-ui-session`, `dsh-client-ui-theme`, `dsh-client-locale`, `dsh-client-modules`, `dsh-web-app`, `dsh-web-frontend`) have the same code in rc.3 and rc.5, apart from CSS-module class hashes and the build commit id. The rc.3 changes that remain are in web search routing and are not used here.
 
-Install steps:
+Install it with `node scripts/install-dsh.mjs` (section 1). By hand, the equivalent is:
 
-1. Fully quit DeepSeek Harness Desktop. The CLI asks for this before it changes the profile.
-2. Install the tarball with the CLI bundled in the Desktop folder:
+```powershell
+& '<app>\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add '<path>\draft-canvas-dsh-0.1.3-desktop.tgz' --offline
+```
 
-   ```powershell
-   & 'C:\path\to\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\app\dist\draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz' --offline
-   ```
+For an isolated test, set `DSH_HOME` and use a separate Electron data folder so the main profile is not changed. A brand-new `DSH_HOME` has no Desktop profile and DSH asks you to open the app once first.
 
-   For a test install, set `DSH_HOME` and use a separate Electron data folder so your main profile is not changed.
-3. Reopen the Desktop, open a Session, and click the Draft Canvas button in the Session header.
-
-Status, verified 2026-11-25 on the official Windows Desktop 0.2.2-rc.3 with an isolated `DSH_HOME` and Electron data:
+Status of the earlier 0.1.2 artifact, verified 2026-11-25 on the official Windows Desktop 0.2.2-rc.3 with an isolated `DSH_HOME` and Electron data:
 
 - `plugin --profile desktop add <tarball> --offline` exited 0 and registered `@draft-canvas/host-dsh`.
 - In the `dsh-app://app/` window, the header button opened the panel, and the seeded `autumn-note` version 1 was shown.
 - An unsent edit was saved and restored after a page reload. There were no page errors.
 - The test instance was closed. The main app kept running.
+
+The current 0.1.3 artifact passed `package:dsh:desktop` and `check:dsh:desktop`. It was **not** installed into the owner's main profile, and a fresh isolated `DSH_HOME` cannot run `plugin --profile desktop` until the app has opened once, so this release did not run the 0.1.3 `plugin add` on a device.
 
 Not covered on Desktop: model replies, and whether a sent changelog persists. The persistence result in section 5 is for DSH Web 0.2.2-rc.5 only.
 
@@ -88,7 +102,7 @@ The device read check (T-76, `read.checks` in `_local/dsh-e2e/result.json`) foun
 
 The facts below come from the installed runtime, not from the DSH docs. The base folder for every path is `<workspace>\draft-canvas\dsh-runtime\node_modules\@deepseek-ai\`. Paths are written `<package>/<file>:<line>`. The DSH docs snapshot is at commit 4b399c3 and was checked only where it is cited.
 
-Where the docs snapshot and the installed code differ, the installed code wins. Version 0.2.2-rc.5 is the pinned version.
+Where the docs snapshot and the installed code differ, the installed code wins. The device tests below ran on 0.2.2-rc.5; the package itself supports 0.2.2 and newer.
 
 | # | Brief said | DSH 0.2.2-rc.5 really has | Evidence | What the host does |
 |---|---|---|---|---|
@@ -99,7 +113,7 @@ Where the docs snapshot and the installed code differ, the installed code wins. 
 | DV-5 | Language from `ctx.locale` | Real. `ctx.locale.getSnapshot()` returns `{ active, locales, revision }` and `subscribe(fn)` exists. Chinese is `zh`, not `zh-CN`. | `dsh-client-locale/lib/types/client/index.d.ts:136,144,209,226`; `src/locale-settings.ts:15` | `zh` and `zh-*` map to `zh-CN`. Everything else maps to `en`. |
 | DV-6 | `sidebarRight.openTab` | `ctx.sidebarRight` has `openTab(kind, options?)` for the on-screen Session and `openTabIn(sessionId, kind, options?)` for a named Session. A tab type needs two registrations with one `id`: the definition in `ctx.sidebarRightTabs` and the body in slot `sidebar.right.pane.tab`. The definition's `guide` is an array. | `dsh-client-ui-sidebar-right/src/client/service.ts:390,416`; `…/tab-registry.ts:62,94`; `…/contract/slots.ts:59`; `lib/types/client/index.d.ts:23`; `dsh-client-ui-sidebar-terminal/src/client/index.ts:107` | The host uses `openTabIn`, so the tab opens for the Session of the header button. |
 | DV-7 | Dual-face plugin with React as a peer | Confirmed. The Client file is a lazy-CJS script `window.__ModuleLoader__.load({ id, factory: require => {…} })`. React is reached through the page's platform module table. DSH ships React 18.3.1. | `dsh-client-ui-sidebar-browser/lib/client.js:2`; `dsh-client-modules/README.md:53-55,75`; `dsh-web-frontend/dist/assets/index-Ciz7DZxv.js` (minified; contains `version:"18.3.1"` and the module table) | The Client face is built by esbuild with `format: 'cjs'` and the DSH wrapper as banner and footer. Peer `react` is `^18.2.0`. |
-| DV-8 | `engines.dsh` pinned | When present it decides alone. `workspace:` is invalid there. | DSH docs `upgrade-guide/v0.2.1-alpha.3/plugin-engines-dsh/guide.md:12,18-19`; `dsh/package.json` | `"engines": { "dsh": "0.2.2-rc.5" }`. The installed runtime is that exact version. |
+| DV-8 | `engines.dsh` pinned | When present it decides alone. `workspace:` is invalid there. When absent, only `@deepseek-ai/dsh*` peer dependencies are checked. | DSH docs `upgrade-guide/v0.2.1-alpha.3/plugin-engines-dsh/guide.md:12,18-19`; installed `dsh-app-boot/src/plugin-compatibility.ts` | The manifest has **no** `engines.dsh`; that keeps the plugin installable on 0.2.2 and newer instead of one exact candidate. |
 | DV-9 | Skill at `~/.dsh/skills/draft-fence` | Confirmed. The user root is `<dshHome>/skills`, where `dshHome` is `$DSH_HOME` or `~/.dsh`. Each skill is a `<name>/SKILL.md` bundle with a kebab-case name. | DSH docs `subsystems/skills.md:73,85`; `config-catalog.md:3836` | `scripts/install-dsh-skill.mjs` honours `DSH_HOME`. |
 | DV-10 | Local install via `dsh plugin add` | `dsh plugin` forwards to pnpm, and pnpm is not installed on the development machine. The documented local alternative is a `--patch` overlay. | `dsh/src/args.ts:99,170`; DSH docs `user/develop/basic/publish.md:79` | Install by overlay (section 1). A tarball is still built. |
 | DV-11 | `retain(target, { source, facets: { conversation: true }, connection })` | The installed version has no `facets` or `connection` options. `SessionRetainOptions` is `{ source, signal? }`. The docs snapshot describes options the pinned version does not have. | DSH docs `upgrade-guide/v0.2.2-rc.3/session-retain-conversation-facet/guide.md:12-14`; `dsh-api-session-controller/lib/types/client/contract/sessions.d.ts:29-34`; no `facets` string in the controller, conversation or sidebar sources | The host calls `retain(id, { source: 'draftCanvas' })` only. |

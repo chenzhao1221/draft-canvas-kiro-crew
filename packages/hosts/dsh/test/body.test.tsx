@@ -126,7 +126,7 @@ describe('DraftCanvasTabBody props', () => {
     expect(panel.locale).toBe('en');
     expect(panel.cssVariables).toEqual(dshCssVariables('light'));
     expect(panel.openHint).toBe(OPEN_HINTS);
-    expect(panel.diagnostics?.()).toContain('0.2.2-rc.5');
+    expect(panel.diagnostics?.()).toContain('0.2.2');
   });
 
   it('maps the DSH language: zh to zh-CN, any other language to en, and follows changes', async () => {

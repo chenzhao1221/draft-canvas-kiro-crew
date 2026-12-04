@@ -14,19 +14,20 @@ Draft Canvas 0.1.20 targets Kiro Crew 0.12.2 or later on Windows, as declared in
 
 ## DeepSeek Harness Desktop (preview)
 
-Use the official Windows desktop app with the bundled DSH runtime **0.2.2-rc.3**. Open the app once to initialize the desktop profile, then quit it fully before installing.
+Requires **DSH / DeepSeek Harness 0.2.2 or newer**. The plugin does not pin a runtime version. Open the app once to initialize the desktop profile, then quit it fully before installing.
 
-1. Download `draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz` and keep it compressed. If a prior copy is active, disable it first so only one Draft Canvas panel is registered.
-2. Run the bundled CLI in PowerShell. Substitute the full paths for your own DSH install and download.
+1. Download `draft-canvas-dsh-0.1.3-desktop.tgz` from the [0.1.3 release](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/dsh-0.1.3). If a prior copy is active, disable it first so only one Draft Canvas panel is registered.
+2. From a checkout of the `dsh-0.1.3` branch, let the installer find `dsh.cmd` and install the tarball; pass the download path or its URL:
 
    ```powershell
-   & 'C:\path\to\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\draft-canvas-dsh-0.1.2-desktop-0.2.2-rc.3.tgz'
+   node scripts/install-dsh.mjs --tgz https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/download/dsh-0.1.3/draft-canvas-dsh-0.1.3-desktop.tgz
    ```
 
+   The script warns and continues if the detected runtime is below 0.2.2. It refuses while the app is running, runs `plugin --profile desktop add <tgz> --offline`, and installs the `draft-fence` skill. No overlay and no absolute `dsh.cmd` path is needed. If you prefer the CLI by hand, use the app's own `resources\runtime\cli\bin\dsh.cmd` with the same `plugin --profile desktop add <tgz> --offline`.
 3. Reopen DSH, start a session, and click **Draft Canvas** in the session header. Ask for the sample draft below using your configured model.
 4. Edit a line, select a different passage, and add a comment. The comment form floats over the editor so the text stays in place. Use **Show my changes** to review. The plugin can put the changes into the DSH message box for you to review and send.
 
-The original DSH desktop demo uses a sample conversation to show local editing and comments. The separate [DSH Web host notes](hosts/dsh.md) cover the Web build pinned to 0.2.2-rc.5.
+The original DSH desktop demo uses a sample conversation to show local editing and comments. The separate [DSH Web host notes](hosts/dsh.md) cover the Web build.
 
 ## Try a storyboard on either host
 

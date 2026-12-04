@@ -19,6 +19,7 @@
     "package:dsh": "node scripts/package-dsh.mjs",
     "package:dsh:desktop": "node scripts/package-dsh.mjs --desktop",
     "check:dsh:desktop": "node scripts/check-dsh-bundle.mjs --desktop",
+    "install:dsh": "node scripts/install-dsh.mjs",
     "check:licenses": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@draft-canvas/host-dsh",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "license": "Apache-2.0",
   "description": "Draft Canvas DSH host: Host face (name and no-op apply), Client face (lazy-CJS tab, header button), DshAdapter, localStorage working copies.",
@@ -22,9 +22,6 @@
     "cordis.patch.yml",
     "skill"
   ],
-  "engines": {
-    "dsh": "0.2.2-rc.5"
-  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

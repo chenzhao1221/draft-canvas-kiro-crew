@@ -11,13 +11,13 @@ export const TAB_KIND = 'draft-canvas';
 /** Locale namespace of the host's own strings (REQ-10.4). */
 export const COPY_NAMESPACE = 'draftCanvas';
 /**
- * Set by `scripts/package-dsh.mjs` through an esbuild `define`, from the `engines.dsh` of the artifact being built.
+ * Set by `scripts/package-dsh.mjs` through an esbuild `define` to the minimum DSH version the host supports.
  * It is undefined when the sources run unbundled (tests, `tsc`).
  */
 declare const __DSH_HOST_VERSION__: string | undefined;
 
-/** The DSH build this host is written against: the `engines.dsh` of the built artifact, else the source pin. */
-export const DSH_HOST_VERSION: string = typeof __DSH_HOST_VERSION__ === 'string' ? __DSH_HOST_VERSION__ : '0.2.2-rc.5';
+/** The DSH line this host is written against; the manifest does not pin a runtime version. */
+export const DSH_HOST_VERSION: string = typeof __DSH_HOST_VERSION__ === 'string' ? __DSH_HOST_VERSION__ : '0.2.2';
 
 /** Something a component can read synchronously and subscribe to (`useSyncExternalStore` shape). */
 export interface ExternalFace<T> {
