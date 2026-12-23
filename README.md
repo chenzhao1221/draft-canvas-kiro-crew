@@ -4,7 +4,16 @@
 
 The Kiroween 2026 entry runs as a Kiro Crew app and as a DeepSeek Harness Desktop plugin on Windows. Both use the same editor and [adapter interface](docs/ADAPTER_INTERFACE.md). The DSH build is a preview pinned to the desktop runtime shown in the install guide.
 
-[Download the builds](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026) · [Install and test](docs/KIROWEEN-TEST.md) · [Build for Crew](#install-into-kiro-crew) · [WorkBuddy / CodeBuddy Code version](https://github.com/chenzhao1221/draft-canvas-workbuddy)
+[Project Home](https://github.com/chenzhao1221/draft-canvas) · [Download the builds](https://github.com/chenzhao1221/draft-canvas-kiro-crew/releases/tag/kiroween-2026) · [Install and test](docs/KIROWEEN-TEST.md) · [WorkBuddy version](https://github.com/chenzhao1221/draft-canvas-workbuddy) · [Antigravity version](https://github.com/chenzhao1221/draft-canvas-antigravity)
+
+![Draft Canvas inline editing and selection rewrite comments](docs/screenshots/edit-and-comment.png)
+
+<details>
+<summary>See hunk-by-hunk version review</summary>
+
+![Hunk-by-hunk version review](docs/screenshots/hunk-review.png)
+
+</details>
 
 ## What it does
 
